@@ -39,6 +39,7 @@ static const char *const k_capabilities[] = {
     "sleep_timer",
     "device_state",
     "device_state_reports",
+    "device_state_commands",
     "plugin_reply",
     "plugin_state",
     "bt_ack",

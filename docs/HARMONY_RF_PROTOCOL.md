@@ -267,6 +267,7 @@ All application messages are encapsulated in the payload section of Report `0x12
 | `0x34` | `RF_MSG_SLEEP_STATUS` | Hub -> Remote | Sleep Timer: the timer's state (ACK'd); the reply to `RF_MSG_SLEEP_REQUEST`, and sent unasked when the timer changes (the status bar icon) |
 | `0x35` | `RF_MSG_ACT_FLAGS` | Hub -> Remote | An activity's screen options: number pad off, favourites on, favourites as icons (ACK'd); only to remotes that report `RF_CAP_ACT_UI_OPTS` |
 | `0x36` | `RF_MSG_CONFIRM_KEY` | Hub -> Remote | Keys that ask to be pressed again before they act (ACK'd); only to remotes that report `RF_CAP_BUTTON_LAYOUT` |
+| `0x37` | `RF_MSG_UI_STATE` | Hub -> Remote | The reported state of commands on the remote's buttons and device rows (ACK'd); only to remotes that report `RF_CAP3_UI_STATE` |
 | `0x38` | `RF_MSG_IR_CODE` | Hub -> Remote | IR from the remote's own emitter: one 18-byte chunk of an encoded IR code (ACK'd, status in the ACK); only to remotes that report `RF_CAP3_IR_SEND` |
 | `0x39` | `RF_MSG_IR_PLAY` | Hub -> Remote | IR from the remote's own emitter: send a code the remote holds (ACK'd, status in the ACK); only to remotes that report `RF_CAP3_IR_SEND` |
 
@@ -320,6 +321,8 @@ The remote sets no ACK request flag on `RF_MSG_BATTERY_STATUS`, `RF_MSG_REMOTE_C
   - `0x01` (`RF_CAP3_IR_SEND`): the remote has an IR emitter it can drive (`/dev/ir` opened at
     the report: the Harmony Elite on the stock 2.6.37 kernel, `CONFIG_IR_JUNIPER`) and takes
     `RF_MSG_IR_CODE` / `RF_MSG_IR_PLAY`.
+  - `0x02` (`RF_CAP3_UI_STATE`): the remote stores and acknowledges `RF_MSG_UI_STATE` and draws
+    the reported state of commands on its buttons and device rows.
 
   The Hub keeps `caps3` in memory only, as the libc byte below.
 - `payload[6]`: The shared C library of the remote's root file system (`RF_LIBC_ID`), sent only
@@ -526,6 +529,32 @@ keeps the end in wall-clock time and drops the icon itself when it is reached.
   state unasked
 - `payload[4..5]`: The minutes of the request it answers, little endian (`0xFFFF` for a state
   request); `0` when unasked
+
+#### `RF_MSG_UI_STATE` (`0x37`)
+Home Assistant reports the state of single commands of a device (`docs/API.md` 13.4, `commands`);
+the daemon writes them to `/tmp/cmd_state` (one line a command: device, power code, level, name),
+and hub_rf (`rf_cmdstate.c`) draws them on the remotes:
+
+- The config push records, per slot, which on-screen or favourite button entry and which device
+  page row sends which command of a device with `"stateSource": "ha"` (the "targets"), and keeps
+  them on flash (`/data/harmony/rf_ui_targets_<slot>.txt`) with the config version, so they hold
+  after a Hub restart while the remote keeps that config.
+- hub_rf reads the state file every 200 ms and sends each change, acknowledged (3 tries), to every
+  slot whose remote reports `RF_CAP3_UI_STATE` and holds that config version. A remote that does not
+  acknowledge gets what it missed the next time it is heard; a restarted one gets all of it. A new
+  config draws nothing until its states are sent.
+
+Payload:
+- `payload[0]`: the config version the indexes belong to; the remote drops a frame of another
+  version, and every frame while a push runs (it ACKs them all the same).
+- `payload[1]`: item count, 1..4.
+- then 5 bytes an item: kind (`0x01` button entry: `a` = `payload[0]` of its
+  `RF_MSG_BUTTON_LIST_CHUNK`, `b` = 0; `0x02` device row: `a` = device index, `b` = command
+  index, as in `RF_MSG_DEVICE_CMD_CHUNK`), `a`, `b`, state (`0x00` unknown: nothing drawn,
+  `0x01` off, `0x02` on), level (0..100, `0xFF` none).
+
+The remote draws on: an amber strip at the left edge and an amber dot in the top right corner,
+with the level left of the dot on full-width buttons and device rows; off: a hollow dot.
 
 #### `RF_MSG_SETTINGS_PUSH` (`0x0E`)
 Hub -> remote, 25 bytes, ACK'd; built by `rf_build_settings_push()` (`rf_sync.c`) and read by

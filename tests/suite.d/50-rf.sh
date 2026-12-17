@@ -64,3 +64,9 @@ build_test -Wall -O2 -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_rf_sleep"
 # send to a remote that does or does not hold the code (rf_ir.c)
 build_test -Wall -Wextra -O2 -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_rf_ir" "$SCRIPT_DIR/test_rf_ir.c" \
     "$REPO_ROOT/payload/source/rf_ir.c" -lpthread && "$BUILD_DIR/test_rf_ir"
+
+# The reported state of commands on the remotes' buttons (RF_MSG_UI_STATE): the daemon's state
+# file to the buttons and device rows of each remote's config, acknowledged, again when heard
+build_test -Wall -O2 -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_rf_cmdstate" "$SCRIPT_DIR/test_rf_cmdstate.c" \
+    "$REPO_ROOT/payload/source/rf_cmdstate.c" "$REPO_ROOT/payload/source/rf_button_list.c" "$REPO_ROOT/payload/source/cJSON.c" \
+    -lpthread -lm && "$BUILD_DIR/test_rf_cmdstate"
