@@ -1464,6 +1464,67 @@ static void test_report_commands(void) {
     reset_reporter();
 }
 
+/* 13.4 title and artist: what a media player plays, listed only when reported, and the now
+ * playing file for hub_rf */
+static void test_report_now_playing(void) {
+    printf("[-] 13.4 title and artist, the now playing file\n");
+    reset_reporter();
+    load(DEVS4, 3000000);
+    int c = rep(2, 1, "[{\"device\": \"1\", \"available\": true, \"power\": \"on\", \"playing\": \"playing\", \"volume\": 0.35,"
+                      " \"muted\": false, \"title\": \"Kind of Blue — So What\", \"artist\": \"Miles Davis\"},"
+                      " {\"device\": \"2\", \"available\": true, \"power\": \"on\"}]", 3000000);
+    CHECK(c == 200 && strstr(s_ans, "\"accepted\":2"), "a report with title and artist (%d %s)", c, s_ans);
+    cJSON *o = one("1", 3000000, WALL);
+    CHECK(strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(o, "title")), "Kind of Blue — So What") == 0 &&
+          strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(o, "artist")), "Miles Davis") == 0, "listed with the entry");
+    cJSON_Delete(o);
+    o = one("2", 3000000, WALL);
+    CHECK(!cJSON_GetObjectItem(o, "title") && !cJSON_GetObjectItem(o, "artist"), "left out when not reported");
+    cJSON_Delete(o);
+    char *text = ds_np_file_text_locked();
+    CHECK(text && strcmp(text, "1\t1\t35\t0\tKind of Blue — So What\tMiles Davis\n") == 0,
+          "the file: one line, device 2 says nothing playing (%s)", text ? text : "(null)");
+    free(text);
+    g_np_dirty = 0;
+    c = rep(2, 2, "[{\"device\": \"1\", \"available\": true, \"power\": \"on\", \"playing\": \"paused\", \"volume\": 0.35,"
+                  " \"muted\": false, \"title\": \"Kind of Blue — So What\", \"artist\": \"Miles Davis\"},"
+                  " {\"device\": \"2\", \"available\": true, \"power\": \"on\"}]", 3001000);
+    CHECK(c == 200 && g_np_dirty, "paused: the file is due");
+    char path[] = "/tmp/test_np_XXXXXX";
+    int fd = mkstemp(path);
+    if (fd >= 0) close(fd);
+    device_state_set_np_file(path);
+    device_state_tick();
+    FILE *f = fopen(path, "r");
+    char buf[256] = {0};
+    if (f) {
+        size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+        buf[n] = '\0';
+        fclose(f);
+    }
+    CHECK(strcmp(buf, "1\t2\t35\t0\tKind of Blue — So What\tMiles Davis\n") == 0 && !g_np_dirty, "the tick writes it (%s)", buf);
+    unlink(path);
+    device_state_set_np_file(NULL);
+    g_np_dirty = 0;
+    c = rep(2, 3, "[{\"device\": \"1\", \"available\": false, \"power\": \"on\", \"title\": \"X\"}]", 3002000);
+    text = ds_np_file_text_locked();
+    CHECK(c == 200 && g_np_dirty && text && text[0] == '\0', "unavailable: nothing playing (%s)", text ? text : "(null)");
+    free(text);
+    static const char *bad[] = { "\"title\": \"\"", "\"title\": 5", "\"artist\": \"a\\u0001\"" };
+    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+        char states[256];
+        snprintf(states, sizeof(states), "[{\"device\": \"1\", \"available\": true, \"power\": \"on\", %s}]", bad[i]);
+        c = rep(2, 10 + (long long)i, states, 3010000 + (long long)i * 1000);
+        CHECK(c == 200 && strstr(s_ans, "\"accepted\":0"), "%s: the entry is rejected (%s)", bad[i], s_ans);
+    }
+    char longer[200];
+    snprintf(longer, sizeof(longer), "[{\"device\": \"1\", \"available\": true, \"power\": \"on\", \"artist\": \"%064d\"}]", 0);
+    c = rep(2, 20, longer, 3020000);
+    CHECK(c == 200 && strstr(s_ans, "1 to 63 bytes"), "64 bytes of artist: rejected (%s)", s_ans);
+    g_np_dirty = 0;
+    reset_reporter();
+}
+
 int main(void) {
     test_constants();
     test_table();
@@ -1493,6 +1554,7 @@ int main(void) {
     test_input_follow_list();
     test_input_dropped();
     test_report_commands();
+    test_report_now_playing();
     cJSON_Delete(s_root);
     if (s_fail) return 1;
     printf("[+] test_device_state: table, bt_link, probe, events, save checks and reports\n");

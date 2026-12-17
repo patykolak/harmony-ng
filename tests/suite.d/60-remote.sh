@@ -1,6 +1,6 @@
 # Remote power, watchdog and shell scripts; remote UI screens and state
 
-REMOTE_TEST_SRCS=("$REPO_ROOT"/payload/source/remote/{remote_config,remote_fb,remote_i18n,remote_input,remote_power,remote_battery,remote_flightlog,remote_present,remote_rf,remote_rf_ota,remote_rf_sync,remote_ir,remote_state,remote_ui,remote_ui_activities,remote_ui_devices,remote_ui_numpad,remote_ui_favorites,remote_ui_gestures,remote_ui_pairing,remote_ui_menu,remote_ui_help,remote_ui_sleep,remote_ui_activity,remote_link,remote_ui_settings,remote_ui_settings_actions,remote_theme,remote_ui_scroll,remote_transition,remote_nav}.c
+REMOTE_TEST_SRCS=("$REPO_ROOT"/payload/source/remote/{remote_config,remote_fb,remote_i18n,remote_input,remote_power,remote_battery,remote_flightlog,remote_present,remote_rf,remote_rf_ota,remote_rf_sync,remote_ir,remote_nowplaying,remote_state,remote_ui,remote_ui_activities,remote_ui_devices,remote_ui_numpad,remote_ui_favorites,remote_ui_gestures,remote_ui_pairing,remote_ui_menu,remote_ui_help,remote_ui_sleep,remote_ui_activity,remote_link,remote_ui_settings,remote_ui_settings_actions,remote_theme,remote_ui_scroll,remote_transition,remote_nav}.c
     "$REPO_ROOT"/payload/source/{remote_stock_icons,cJSON,sha256,timezone_db}.c)
 
 # Suspend gates, the reboot decision after leaving the cradle, the last look before a suspend,
@@ -143,3 +143,7 @@ rm -rf "$BATTERY_HEADER_DIR"
 # and RF_MSG_IR_PLAY of a code the remote does not hold (remote_ir.c)
 build_test -Wall -Wextra -O2 -I"$REPO_ROOT/payload/source" -I"$REPO_ROOT/payload/source/remote" -o "$BUILD_DIR/test_remote_ir" \
     "$SCRIPT_DIR/test_remote_ir.c" "$REPO_ROOT/payload/source/remote/remote_ir.c" -lpthread && "$BUILD_DIR/test_remote_ir"
+
+# Now playing on the remote: chunks put together, the entry the activity screen shows
+build_test -Wall -Wextra -O2 -I"$REPO_ROOT/payload/source" -I"$REPO_ROOT/payload/source/remote" -o "$BUILD_DIR/test_remote_nowplaying" \
+    "$SCRIPT_DIR/test_remote_nowplaying.c" "$REPO_ROOT/payload/source/remote/remote_nowplaying.c" && "$BUILD_DIR/test_remote_nowplaying"

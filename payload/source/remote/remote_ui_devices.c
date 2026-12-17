@@ -1,4 +1,5 @@
 #include "remote_ui.h"
+#include "remote_nowplaying.h"
 #include "remote_fb.h"
 #include "remote_config.h"
 #include "remote_rf.h"
@@ -227,6 +228,7 @@ void render_devices_screen(void) {
 
     if (total <= 0) {
         if (render_activity_hero()) {
+            remote_np_render_band(activity_screen_bottom());
             render_gestures_pull_handle();
             return;
         }
@@ -333,6 +335,7 @@ void render_devices_screen(void) {
     }
     fb_clip_reset();
     render_list_scrollbar();
+    remote_np_render_band(activity_screen_bottom()); /* below the list, above the handle */
     render_gestures_pull_handle(); /* below the last row: the list ends GESTURE_PULL_H above the edge */
 }
 

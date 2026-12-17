@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include "rf_config_push.h"
 #include "rf_cmdstate.h"
+#include "rf_nowplaying.h"
 #include "rf_spi.h"
 #include "rf_keymap.h"
 #include "rf_ota.h"
@@ -1260,6 +1261,11 @@ static void *config_push_once(void *arg) {
         if (target_slot >= 1 && target_slot <= MAX_PAIRED_REMOTES &&
             (g_remote_versions[target_slot - 1].caps3 & RF_CAP3_UI_STATE))
             rf_cmdstate_set_targets(target_slot, config_ver, &ui_targets[t]);
+        /* the device ids by index, for now playing (only to remotes that show it) */
+        if (target_slot >= 1 && target_slot <= MAX_PAIRED_REMOTES &&
+            (g_remote_versions[target_slot - 1].caps3 & RF_CAP3_NOW_PLAYING))
+            rf_nowplaying_set_devices(target_slot, config_ver, (const char (*)[32])dev_full_ids,
+                                      push_device_limit(target_slot, dev_count));
 
         /* 8b. Wirelessly sync custom icons to the remote over RF if needed */
         uint16_t synced_ids[64];

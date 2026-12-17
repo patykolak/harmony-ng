@@ -161,6 +161,25 @@
 #define RF_IR_ACK_UNKNOWN          0x01  /* RF_MSG_IR_PLAY: the code is not in the remote's cache */
 #define RF_IR_ACK_FAILED           0x02  /* the emitter could not be used, or the code is not valid */
 
+/* Hub -> Remote: what a device of the remote's config plays (ACK'd), only to remotes that report
+ * RF_CAP3_NOW_PLAYING (rf_nowplaying.h). Up to RF_NP_ENTRIES devices, each sent as a blob in
+ * chunks: payload [0] the config version its device index belongs to, [1] the entry (0..2),
+ * [2] the blob's generation (a new blob restarts the chunks), [3] the chunk index, [4] the chunk
+ * count (0: the entry is cleared), [5..24] RF_NP_CHUNK_DATA bytes of the blob. The blob:
+ * [0] device index, [1] playing (RF_NP_*), [2] volume 0..100 or RF_NP_NONE, [3] muted 0, 1 or
+ * RF_NP_NONE, [4] title length, the title (UTF-8, at most 63 bytes), the artist's length, the
+ * artist. The remote shows the entry whose device the running activity uses. */
+#define RF_MSG_NOW_PLAYING         0x3A
+#define RF_NP_ENTRIES              3
+#define RF_NP_CHUNK_DATA           20
+#define RF_NP_TEXT_MAX             63
+#define RF_NP_BLOB_MAX             (5 + 2 * RF_NP_TEXT_MAX + 1)  /* 132: 7 chunks */
+#define RF_NP_NONE                 0xFF
+#define RF_NP_STOPPED              0x00  /* no playing state reported (a title alone) */
+#define RF_NP_PLAYING              0x01
+#define RF_NP_PAUSED               0x02
+#define RF_NP_IDLE                 0x03
+
 /* Hub -> Remote: the reported state of the commands on the remote's screen (ACK'd), only to
  * remotes that report RF_CAP3_UI_STATE (rf_cmdstate.h). payload[0]: the config version the
  * indexes belong to (the remote drops a frame of another version), [1]: item count (1..4), then
@@ -262,6 +281,7 @@
  * shorter report) */
 #define RF_CAP3_IR_SEND            0x01  /* sends RF_MSG_IR_PLAY codes from its own IR emitter (/dev/ir) */
 #define RF_CAP3_UI_STATE           0x02  /* stores and ACKs RF_MSG_UI_STATE, draws the state on its buttons */
+#define RF_CAP3_NOW_PLAYING        0x04  /* stores and ACKs RF_MSG_NOW_PLAYING, shows it on the activity screen */
 /* VERSION_REPORT payload[6]: the shared C library in the remote's root file system (/lib,
  * build/build_rootfs6_remote.sh), as RF_LIBC_ID: uClibc-ng 1.0.N is N (1..254); 0 (RF_LIBC_NONE)
  * when there is none, the kernel is not the Linux 6.18 one, or the library is another one. A Hub
@@ -341,7 +361,7 @@ static inline int rf_is_valid_frame(const uint8_t *raw, size_t len) {
             return (t >= RF_MSG_ACTIVITY_SYNC && t <= RF_MSG_DEVICE_CMD_INDEX) ||
                    (t >= RF_MSG_BUTTON_PRESS && t <= RF_MSG_SLEEP_REQ) ||
                    (t >= RF_MSG_OTA_START && t <= RF_MSG_UI_STATE) ||
-                   (t >= RF_MSG_IR_CODE && t <= RF_MSG_IR_PLAY) ||
+                   (t >= RF_MSG_IR_CODE && t <= RF_MSG_NOW_PLAYING) ||
                    (t == RF_MSG_ACK || t == RF_MSG_PING);
         }
         return 0;
@@ -352,7 +372,7 @@ static inline int rf_is_valid_frame(const uint8_t *raw, size_t len) {
             return (t >= RF_MSG_ACTIVITY_SYNC && t <= RF_MSG_DEVICE_CMD_INDEX) ||
                    (t >= RF_MSG_BUTTON_PRESS && t <= RF_MSG_SLEEP_REQ) ||
                    (t >= RF_MSG_OTA_START && t <= RF_MSG_UI_STATE) ||
-                   (t >= RF_MSG_IR_CODE && t <= RF_MSG_IR_PLAY) ||
+                   (t >= RF_MSG_IR_CODE && t <= RF_MSG_NOW_PLAYING) ||
                    (t == RF_MSG_ACK || t == RF_MSG_PING);
         }
         return 0;

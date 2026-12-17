@@ -36,6 +36,7 @@ static void usage(void) {
         "  --select N        selected list row (render)\n"
         "  --active ID       running activity ID\n"
         "  --ui-state SPEC   reported command states: bN=on|off|onPCT (button entry N), dD.C=... (device D, command C)\n"
+        "  --now-playing S   what device D plays: D|playing|paused|idle|VOL or muted or -|TITLE|ARTIST\n"
         "  --theme NAME      theme in /data/themes under the root (default classic)\n"
         "  --layout L        home layout: list, grid or carousel (default: the theme's)\n"
         "  --font-size SIZE  normal|large|xlarge (default normal)\n"
@@ -212,6 +213,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--select")) { TAKE(); o.select = atoi(v); }
         else if (!strcmp(a, "--active")) { TAKE(); o.active = v; }
         else if (!strcmp(a, "--ui-state")) { TAKE(); o.ui_state = v; }
+        else if (!strcmp(a, "--now-playing")) { TAKE(); o.now_playing = v; }
         else if (!strcmp(a, "--theme")) { TAKE(); o.theme = v; }
         else if (!strcmp(a, "--layout")) { TAKE(); o.layout = v; }
         else if (!strcmp(a, "--font-size")) { TAKE(); o.font_size = v; }

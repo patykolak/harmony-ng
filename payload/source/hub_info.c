@@ -40,6 +40,7 @@ static const char *const k_capabilities[] = {
     "device_state",
     "device_state_reports",
     "device_state_commands",
+    "device_state_media",
     "plugin_reply",
     "plugin_state",
     "bt_ack",
