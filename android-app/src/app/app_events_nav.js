@@ -599,7 +599,7 @@ export class HarmonyAppEventsNav extends HarmonyAppIconPicker {
       /* only the selected IR transport exposes a blaster choice */
       const blasterShown = document.getElementById('curDevBlasterBox')?.style.display !== 'none';
       const portVal = parseInt(document.getElementById('curDevPortSelect')?.value, 10);
-      const controlPort = Number.isInteger(portVal) && portVal >= 0 && portVal <= 7 ? portVal : undefined;
+      const controlPort = Number.isInteger(portVal) && portVal >= 0 && portVal <= 15 ? portVal : undefined;
       const hideOnRemote = Boolean(document.getElementById('devHideOnRemote')?.checked);
       const hideInDevicesTab = Boolean(document.getElementById('devHideInDevicesTab')?.checked);
       const btHost = document.getElementById('curDevBtHost')?.value.trim();

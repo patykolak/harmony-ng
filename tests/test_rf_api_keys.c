@@ -50,6 +50,7 @@ int rf_send_settings_push_slot_ex(uint8_t slot, int bright, int timeout, int tou
 }
 void rf_sync_cache_invalidate(void) {}
 int rf_wake_remote(uint8_t slot, int attempts) { (void)slot; (void)attempts; return 0; }
+int rf_ir_api(const char *req) { (void)req; return 404; }
 int rf_write_cmd(const uint8_t *cmd, size_t len) { (void)cmd; (void)len; return 0; }
 void start_pairing_mode(int slot) { (void)slot; }
 void stop_pairing_mode(void) {}

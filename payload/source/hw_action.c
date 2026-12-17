@@ -20,6 +20,7 @@
 #include "net_action.h"
 #include "cJSON.h"
 #include "mono_cond.h"
+#include "hub_cmd.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -376,6 +377,23 @@ __thread unsigned long long g_key_trace_daemon_ms = 0;
 static int ir_send_press(const char *name, uint8_t *bin, size_t bin_len, uint8_t ports, int parts,
                          const char *held_key, int wait_hold);
 
+/* The code to the remotes' own emitters (IR_PORT_REMOTE): hub_rf sends it over RF from a thread of
+ * its own (POST /api/rf/ir-send). A held key is not followed there: the press goes out with its
+ * repeat parts. 0 when at least one remote takes it. */
+static int ir_remote_send(const uint8_t *bin, size_t bin_len, int parts) {
+    if (!bin || bin_len < 16 || bin_len > 1800) return -1;
+    char *hex = (char *)malloc(bin_len * 2 + 1);
+    if (!hex) return -1;
+    for (size_t i = 0; i < bin_len; i++) snprintf(hex + i * 2, 3, "%02x", bin[i]);
+    char path[64];
+    snprintf(path, sizeof(path), "/api/rf/ir-send?repeats=%d", parts < 0 ? 0 : parts);
+    int st = hub_rf_request("POST", path, hex);
+    free(hex);
+    if (st != 202) printf("[!] IR from the remote: hub_rf answered %d (%s)\n", st,
+                          st == 404 ? "no remote with an IR emitter is paired and updated" : "not sent");
+    return st == 202 ? 0 : -1;
+}
+
 /* The header byte of a code given as it is: its N, or 3 when not given or 0 */
 static uint8_t given_repeats_byte(int repeats) {
     if (repeats <= 0) return 3;
@@ -464,6 +482,14 @@ int hw_ir_send_raw(uint32_t freq_hz, const uint32_t *timings_us, size_t count, u
         ir_free_encoded(bin);
         return 0;
     }
+    if (port_mask & IR_PORT_REMOTE) {
+        int r = ir_remote_send(bin, bin_len, 0);
+        port_mask &= IR_PORT_ALL;
+        if (!port_mask) {
+            ir_free_encoded(bin);
+            return r;
+        }
+    }
     ir_hold_stop_wait(); /* a held key ends for this send */
     int ret = ir_i2s_blast_blob(bin, bin_len, port_mask);
 
@@ -518,6 +544,14 @@ static int toggle_take(const char *device_id, const char *keycode) {
 static int ir_send_press(const char *name, uint8_t *bin, size_t bin_len, uint8_t ports, int parts,
                          const char *held_key, int wait_hold) {
     unsigned job = 0;
+    if (ports & IR_PORT_REMOTE) {
+        int r = ir_remote_send(bin, bin_len, parts);
+        ports &= IR_PORT_ALL; /* and the Hub's own emitters as well, when the port has them */
+        if (!ports) {
+            ir_free_encoded(bin);
+            return r;
+        }
+    }
     if (held_key && ir_hold_press(held_key, bin, bin_len, ports, parts, 0, wait_hold, NULL) == 0) return 0;
     if (parts > 0 || ir_blob_has_finish_part(bin, bin_len)) {
         /* the player sends the whole press, so no other send gets between its frames (also a
@@ -855,7 +889,7 @@ static int send_ir_command(const cJSON *target_dev, const cJSON *target_cmd, con
     /* a command's own port (Emitter Port of the saved command) before the device's */
     uint8_t cmd_ports = ir_ports;
     cJSON *j_cport = cJSON_GetObjectItemCaseSensitive(target_cmd, "port");
-    if (cJSON_IsNumber(j_cport) && j_cport->valuedouble >= 1 && j_cport->valuedouble <= 7) {
+    if (cJSON_IsNumber(j_cport) && j_cport->valuedouble >= 1 && j_cport->valuedouble <= IR_PORT_VALID) {
         cmd_ports = (uint8_t)j_cport->valuedouble;
     }
     return ir_send_keycode(keycode, cmd_ports, repeats, press_min_repeats,
@@ -1350,7 +1384,7 @@ static int send_match_in(const cJSON *root, const char *target, int match_mode,
     cJSON *j_cp = cJSON_GetObjectItemCaseSensitive(target_dev, "controlPort");
     if (j_cp && cJSON_IsNumber(j_cp)) {
         int cp_val = (int)j_cp->valuedouble;
-        if (cp_val >= 0 && cp_val <= 7) {
+        if (cp_val >= 0 && cp_val <= IR_PORT_VALID) {
             ir_ports = (uint8_t)cp_val;
         }
     }

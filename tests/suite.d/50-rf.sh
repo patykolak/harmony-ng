@@ -49,7 +49,7 @@ build_test -Wall -O2 -include sys/stat.h -include time.h -Dmain=hub_rf_main -I"$
 mkdir -p "$RF50_MOCK/remote_tmp"
 build_test -Wall -O2 -I"$REPO_ROOT/payload/source" -I"$REPO_ROOT/payload/source/remote" -o "$BUILD_DIR/test_remote_rf_decoders" "$SCRIPT_DIR/test_remote_rf_decoders.c" \
     -Wl,--wrap=fopen,--wrap=open,--wrap=unlink,--wrap=stat,--wrap=statvfs,--wrap=system \
-    "$REPO_ROOT"/payload/source/remote/{remote_config,remote_fb,remote_i18n,remote_input,remote_power,remote_battery,remote_flightlog,remote_present,remote_rf,remote_rf_ota,remote_rf_sync,remote_state,remote_ui,remote_ui_activities,remote_ui_devices,remote_ui_numpad,remote_ui_favorites,remote_ui_gestures,remote_ui_pairing,remote_ui_menu,remote_ui_help,remote_ui_sleep,remote_ui_activity,remote_link,remote_ui_settings,remote_ui_settings_actions,remote_theme,remote_ui_scroll,remote_transition,remote_nav}.c \
+    "$REPO_ROOT"/payload/source/remote/{remote_config,remote_fb,remote_i18n,remote_input,remote_power,remote_battery,remote_flightlog,remote_present,remote_rf,remote_rf_ota,remote_rf_sync,remote_ir,remote_state,remote_ui,remote_ui_activities,remote_ui_devices,remote_ui_numpad,remote_ui_favorites,remote_ui_gestures,remote_ui_pairing,remote_ui_menu,remote_ui_help,remote_ui_sleep,remote_ui_activity,remote_link,remote_ui_settings,remote_ui_settings_actions,remote_theme,remote_ui_scroll,remote_transition,remote_nav}.c \
     "$REPO_ROOT"/payload/source/{remote_stock_icons,cJSON,sha256,timezone_db}.c -lpthread -lm && \
     RF_TEST_TMP="$RF50_MOCK/remote_tmp" HARMONY_MOCK_DIR="$RF50_MOCK/remote" HARMONY_MOCK_ROLE=remote LD_PRELOAD="$BUILD_DIR/libmock_hardware.so" "$BUILD_DIR/test_remote_rf_decoders"
 
@@ -59,3 +59,8 @@ rm -rf "$RF50_MOCK"
 # RF_MSG_SLEEP_STATUS answer (issue #338)
 build_test -Wall -O2 -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_rf_sleep" "$SCRIPT_DIR/test_rf_sleep.c" \
     "$REPO_ROOT/payload/source/rf_sleep.c" "$REPO_ROOT/payload/source/cJSON.c" -lpthread -lm && "$BUILD_DIR/test_rf_sleep"
+
+# IR from a remote's own emitter, the Hub side: the chunks of a code, POST /api/rf/ir-send and a
+# send to a remote that does or does not hold the code (rf_ir.c)
+build_test -Wall -Wextra -O2 -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_rf_ir" "$SCRIPT_DIR/test_rf_ir.c" \
+    "$REPO_ROOT/payload/source/rf_ir.c" -lpthread && "$BUILD_DIR/test_rf_ir"

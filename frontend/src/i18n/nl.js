@@ -1031,6 +1031,7 @@ export default {
     "ir_port_internal": "Hub Intern",
     "ir_port_blaster1": "Blaster Poort 1",
     "ir_port_blaster2": "Blaster Poort 2",
+    "ir_port_remote": "IR van de afstandsbediening (Elite)",
     "ir_control_port": "IR-bedieningspoort",
     "device_name_required": "Apparaatnaam is verplicht",
     "device_added_excl": "Apparaat {name} toegevoegd!",

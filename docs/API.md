@@ -1096,9 +1096,11 @@ Returns all registered devices and basic commands from `/data/harmony/config/dev
   ```
   The object is `devices.json` as the Hub stores it. Every device has the fields above, and `icon`
   when one was set. By kind of device:
-  - infrared (every `type` that is not Bluetooth or MQTT): `controlPort` (the IR port mask, 0 to 7:
-    bit 0 is the Hub internal emitter, bit 1 is precision blaster jack 1, bit 2 is jack 2),
-    `pressMinRepeats` when set (3.2), and `repeats` in each command. A command has `port` (1 to 7) only when it has its own Emitter
+  - infrared (every `type` that is not Bluetooth or MQTT): `controlPort` (the IR port mask, 0 to 15:
+    bit 0 is the Hub internal emitter, bit 1 is precision blaster jack 1, bit 2 is jack 2, bit 3
+    (`8`) is the remote's own emitter: the code goes over RF to the remotes that can send IR, the
+    Harmony Elite (`POST /api/rf/ir-send`, 7.3); `9` is the Hub and the remote),
+    `pressMinRepeats` when set (3.2), and `repeats` in each command. A command has `port` (1 to 15) only when it has its own Emitter
     Port, which a send uses instead of `controlPort`. `"commandPorts": 1` at the top marks a file
     whose command ports were set that way: in a file without it, every command's `port` is a copy
     of its device's port that no send used, and the Hub drops those once at load;
@@ -3298,6 +3300,18 @@ until the first pair that is not hex). `GET` only, and `hex` must be the first q
 any other form gets the status object of 7.1.
 - **Response `200 OK`**: `{"status": "sent"}`, also when not one byte could be read and nothing
   was sent; there is no `ok` field. `409` `{"error":"RF OTA in progress","ok":false}` during an RF OTA.
+
+#### `POST /api/rf/ir-send?repeats={0..20}&slot={1..6}`
+Sends an encoded IR code (the blob of `ir_encoder.h`, as hex in the body, 16 to 1800 bytes) from
+the remotes' own emitters: every active remote that reports `RF_CAP3_IR_SEND`
+(docs/HARMONY_RF_PROTOCOL.md 5.2, the Harmony Elite), or only the one of `slot`. `repeats`
+(default 0) is how many times the repeat sequence follows the start sequence. `hub_daemon` sends
+here the codes of a device or command whose port has bit 3 (`controlPort` 8, 3.1).
+- **Response `202 Accepted`**: `{"ok":true}`; the frames go out from a thread of their own, one
+  send at a time (a remote that does not hold the code gets it in chunks first, about 100 frames
+  for a 1800-byte code).
+- `404` `{"ok":false}`: no active remote can send IR (none paired, or not updated). `400`
+  `{"ok":false}`: the body is not such a code or `slot` is not 1 to 6. `409` during an RF OTA.
 
 ### 7.4 RF Remote Configuration & OTA Push
 #### `GET /api/rf/remote-config?slot={1..6}`

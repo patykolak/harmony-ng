@@ -46,6 +46,10 @@ const cJSON *get_device_list_acquire(struct cfg_snap **snap) {
             "{\"name\":\"Level\",\"keyCode\":\"PLUGIN:roku-ecp:Level\",\"range\":[1,100]}]},"
             "{\"id\":\"plug_typed\",\"name\":\"AndroidTV\",\"type\":\"plugin:androidtv\",\"config\":{\"host\":\"192.168.1.60\"},\"commands\":["
             "{\"name\":\"Back\",\"keyCode\":\"Back\"}]},"
+            "{\"id\":\"remote_ir\",\"name\":\"RemoteIr\",\"controlPort\":8,\"interDeviceDelay\":0,\"interKeyDelay\":0,\"holdInterKeyDelay\":0,\"commands\":["
+            "{\"name\":\"Mute\",\"keyCode\":\"G:NEC:()(0x10EF)():3\"}]},"
+            "{\"id\":\"both_ir\",\"name\":\"BothIr\",\"controlPort\":9,\"interDeviceDelay\":0,\"interKeyDelay\":0,\"holdInterKeyDelay\":0,\"commands\":["
+            "{\"name\":\"Mute\",\"keyCode\":\"G:NEC:()(0x10EF)():3\"}]},"
             "{\"id\":\"rc5_amp\",\"name\":\"Rc5Amp\",\"interDeviceDelay\":0,\"interKeyDelay\":0,\"holdInterKeyDelay\":0,\"commands\":["
             "{\"name\":\"Mute\",\"keyCode\":\"G:Philips RC5 13 Bit Toggle:()(0x140D)():3\"},"
             "{\"name\":\"Plain\",\"keyCode\":\"G:Philips RC5 13 Bit:()(0x140D)():3\"},"
@@ -526,6 +530,29 @@ int main(void) {
         assert(hw_device_command_is_bt_ref("combo_irfirst", 0, NULL, "Home", "plugin", NULL) == 0);
     }
     printf("[+] Bluetooth decided per command, by id or name.\n");
+
+    {
+        /* controlPort 8 (IR_PORT_REMOTE): the code goes to hub_rf for the remotes' own emitter,
+         * not to the Hub's; 9: to both */
+        extern int g_stub_hub_rf_calls, g_stub_hub_rf_status;
+        extern char g_stub_hub_rf_path[], g_stub_hub_rf_body[];
+        int calls = g_stub_hub_rf_calls, taps = s_taps;
+        usleep(120 * 1000);
+        assert(hw_device_command_send_action("remote_ir", 0, "Mute", HW_BTN_ACTION_TAP) == 0);
+        assert(g_stub_hub_rf_calls == calls + 1 && s_taps == taps);
+        assert(strncmp(g_stub_hub_rf_path, "/api/rf/ir-send?repeats=", 24) == 0);
+        assert(strlen(g_stub_hub_rf_body) >= 32 && strspn(g_stub_hub_rf_body, "0123456789abcdef") == strlen(g_stub_hub_rf_body));
+        printf("[+] controlPort 8: the code goes to hub_rf as hex, the Hub's emitters stay quiet.\n");
+        usleep(120 * 1000);
+        assert(hw_device_command_send_action("both_ir", 0, "Mute", HW_BTN_ACTION_TAP) == 0);
+        assert(g_stub_hub_rf_calls == calls + 2 && s_taps == taps + 1);
+        printf("[+] controlPort 9: the remote and the Hub's own emitter.\n");
+        g_stub_hub_rf_status = 404; /* no remote with an emitter */
+        usleep(120 * 1000);
+        assert(hw_device_command_send_action("remote_ir", 0, "Mute", HW_BTN_ACTION_TAP) != 0);
+        g_stub_hub_rf_status = 202;
+        printf("[+] no remote that can send it: the send fails.\n");
+    }
 
     assert(s_list_held == 0);
     printf("[+] every use of the shared device list was released.\n");

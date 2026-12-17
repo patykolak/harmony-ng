@@ -1932,6 +1932,8 @@ const fr: Catalog = {
     port_3: 'Hub et émetteur 1',
     port_5: 'Hub et émetteur 2',
     port_6: 'Émetteurs 1 et 2',
+    port_8: 'IR de la télécommande (Elite)',
+    port_9: 'Hub et IR de la télécommande',
     bluetooth: 'Bluetooth',
     bt_host: 'Hôte Bluetooth',
     bt_no_host: 'Aucun hôte lié : ses touches vont au dernier hôte appairé.',

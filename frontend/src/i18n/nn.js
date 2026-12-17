@@ -1031,6 +1031,7 @@ export default {
     "ir_port_internal": "Innebygd i huben",
     "ir_port_blaster1": "Blasterport 1",
     "ir_port_blaster2": "Blasterport 2",
+    "ir_port_remote": "IR-en til fjernkontrollen (Elite)",
     "ir_control_port": "IR-port",
     "device_name_required": "Eininga må ha eit namn",
     "device_added_excl": "Eininga {name} er lagd til!",

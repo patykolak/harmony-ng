@@ -1911,6 +1911,8 @@ const nn: Catalog = {
     port_3: 'Huben og sendar 1',
     port_5: 'Huben og sendar 2',
     port_6: 'Sendar 1 og 2',
+    port_8: 'Fjernkontrollen si eiga IR (Elite)',
+    port_9: 'Hub og IR-en til fjernkontrollen',
     bluetooth: 'Bluetooth',
     bt_host: 'Bluetooth-vert',
     bt_no_host: 'Ingen vert kopla til: tastane går til den sist para verten.',

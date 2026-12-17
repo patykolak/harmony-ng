@@ -374,6 +374,8 @@ describe('CommandEditor', () => {
       'Hub and blaster 1',
       'Hub and blaster 2',
       'Blasters 1 and 2',
+      "The remote's own IR (Elite)",
+      "Hub and the remote's IR",
     ]);
   });
 

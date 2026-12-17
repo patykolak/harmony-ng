@@ -61,7 +61,7 @@ static int repeats_from_text(const char *s) {
     return v > 1000 ? 1000 : (int)v;
 }
 
-/* The IR port mask of a device (its controlPort, 0..7), or all ports when it has none */
+/* The IR port mask of a device (its controlPort, 0..15), or all ports when it has none */
 static uint8_t device_ir_ports(const char *dev_id) {
     uint8_t ports = 7;
     if (!dev_id || !dev_id[0]) return ports;
@@ -77,7 +77,8 @@ static uint8_t device_ir_ports(const char *dev_id) {
         else if (jid && cJSON_IsNumber(jid)) snprintf(id, sizeof(id), "%ld", (long)jid->valuedouble);
         if (strcmp(id, dev_id) != 0) continue;
         cJSON *cp = cJSON_GetObjectItemCaseSensitive(d, "controlPort");
-        if (cp && cJSON_IsNumber(cp) && cp->valueint >= 0 && cp->valueint <= 7) ports = (uint8_t)cp->valueint;
+        /* 8: the remote's own emitter (IR_PORT_REMOTE, hw_action.h) */
+        if (cp && cJSON_IsNumber(cp) && cp->valueint >= 0 && cp->valueint <= 15) ports = (uint8_t)cp->valueint;
         break;
     }
     config_store_release(&snap);

@@ -267,6 +267,8 @@ All application messages are encapsulated in the payload section of Report `0x12
 | `0x34` | `RF_MSG_SLEEP_STATUS` | Hub -> Remote | Sleep Timer: the timer's state (ACK'd); the reply to `RF_MSG_SLEEP_REQUEST`, and sent unasked when the timer changes (the status bar icon) |
 | `0x35` | `RF_MSG_ACT_FLAGS` | Hub -> Remote | An activity's screen options: number pad off, favourites on, favourites as icons (ACK'd); only to remotes that report `RF_CAP_ACT_UI_OPTS` |
 | `0x36` | `RF_MSG_CONFIRM_KEY` | Hub -> Remote | Keys that ask to be pressed again before they act (ACK'd); only to remotes that report `RF_CAP_BUTTON_LAYOUT` |
+| `0x38` | `RF_MSG_IR_CODE` | Hub -> Remote | IR from the remote's own emitter: one 18-byte chunk of an encoded IR code (ACK'd, status in the ACK); only to remotes that report `RF_CAP3_IR_SEND` |
+| `0x39` | `RF_MSG_IR_PLAY` | Hub -> Remote | IR from the remote's own emitter: send a code the remote holds (ACK'd, status in the ACK); only to remotes that report `RF_CAP3_IR_SEND` |
 
 The remote sets no ACK request flag on `RF_MSG_BATTERY_STATUS`, `RF_MSG_REMOTE_CONFIG_BACKUP`, `RF_MSG_VERSION_REPORT`, `RF_MSG_UNIT_ID` and `RF_MSG_OTA_REQUEST`; the Hub answers each of them with `RF_MSG_ACK` all the same (not the first two while an RF OTA runs).
 
@@ -313,6 +315,13 @@ The remote sets no ACK request flag on `RF_MSG_BATTERY_STATUS`, `RF_MSG_REMOTE_C
     extending on-screen/favourite labels to 64 UTF-8 bytes plus NUL.
 
   The Hub stores both bytes as one 16-bit `caps`.
+- `payload[7]`: A third capability byte (`caps3`, every bit of `caps` being taken). A remote that
+  predates it sends a 7-byte report, so the byte reads as `0`.
+  - `0x01` (`RF_CAP3_IR_SEND`): the remote has an IR emitter it can drive (`/dev/ir` opened at
+    the report: the Harmony Elite on the stock 2.6.37 kernel, `CONFIG_IR_JUNIPER`) and takes
+    `RF_MSG_IR_CODE` / `RF_MSG_IR_PLAY`.
+
+  The Hub keeps `caps3` in memory only, as the libc byte below.
 - `payload[6]`: The shared C library of the remote's root file system (`RF_LIBC_ID`), sent only
   with the Linux 6.18 kernel (with `RF_CAP_TIME64_KERNEL`): uClibc-ng `1.0.N` is `N` (1 to 254),
   read from the link `/lib/libc.so.0` -> `libuClibc-<version>.so` when `/lib` also has
@@ -391,6 +400,45 @@ The remote asks for a second press within 4 s ("Press again to confirm") before 
 key, and drops the key-up of the first press. `OK` within those 4 s confirms it too: the remote
 sends the pending key, not `OK`'s own action. Confirm Switch (`payload[8]` of
 `RF_MSG_SETTINGS_PUSH`) covers only taps on the activity list.
+
+#### IR from the remote: `RF_MSG_IR_CODE` (`0x38`), `RF_MSG_IR_PLAY` (`0x39`)
+Hub -> remote, for a device or command whose IR port has bit 3 (`8`, the remote's own emitter,
+docs/API.md 3.1), to every active remote that reports `RF_CAP3_IR_SEND` (or the one of
+`POST /api/rf/ir-send?slot=`). The code is the Hub's encoded IR blob (`ir_encoder.h`, the packet
+of the stock `/ir/ir_send`: a 16-byte header with the carrier period in ns, the duty cycle, the
+silence before it, the minimum repeats and the offsets of the start, repeat and finish sequences),
+at most 1800 bytes. The remote keeps the last 6 codes it got, by their CRC-32, so a key pressed
+again costs one frame.
+
+`RF_MSG_IR_PLAY`:
+- `payload[0..3]`: CRC-32 of the code, big endian (`rf_crc32`)
+- `payload[4]`: Times the repeat sequence goes out after the start sequence (0 to 20)
+- `payload[5]`: Flags, `0` (reserved)
+
+The ACK's status: `0x00` (`RF_IR_ACK_OK`) the remote sends the code (from a thread of its own:
+the ACK does not wait for the IR), `0x01` (`RF_IR_ACK_UNKNOWN`) it does not hold that code,
+`0x02` (`RF_IR_ACK_FAILED`) it cannot. A frame with the sequence number of the last play is
+acknowledged again and not sent twice. With no ACK the Hub wakes the remote (`RF_MSG_WAKE`) and
+tries once more; after `UNKNOWN` it sends the chunks and the play again.
+
+`RF_MSG_IR_CODE`:
+- `payload[0..3]`: CRC-32 of the whole code, big endian
+- `payload[4..5]`: Length of the code in bytes, big endian
+- `payload[6]`: Index of this chunk (0, 1, ...)
+- `payload[7..24]`: 18 bytes of the code; the last chunk is padded with zeros
+
+ACK status `RF_IR_ACK_OK` while the code is incomplete and once it is complete and its CRC-32
+matches; `RF_IR_ACK_FAILED` for a length over 2048, an index past the end, or a code whose CRC-32
+does not match (the slot is cleared). The Hub stops at the first chunk not acknowledged `OK`.
+
+The remote writes the code to `/dev/ir` (McBSP0, misc `10,54`) as the stock `hal` did: the bit
+clock with `ioctl(0x40044e20, 31250000 / bit_ns)`, the bitstream (one bit per `bit_ns`, most
+significant first; a mark period is `ceil(n × duty / 100)` one-bits of `n`, the even `n` from 2
+to 72 whose bit clock, 150 MHz divided by a whole number up to 255 and at most 1.2 MHz, comes
+closest to the carrier) with `write()`, then `ioctl(0x40044e21)` and `ioctl(0x40044e22)`. The
+order is the silence before it, the start sequence, the repeat sequence the times asked (the start
+sequence when the code has no repeat sequence), the finish sequence when it has one, and 32 zero
+bits. A held key is not followed: the press goes out with its repeat parts.
 
 #### `RF_MSG_NAME_TAIL_CHUNK` (`0x2C`)
 Follows an `RF_MSG_ACTIVITY_LIST_CHUNK` or `RF_MSG_DEVICE_LIST_CHUNK` whose name didn't fit, one frame per 22 bytes of the rest of the name. Names are up to 39 bytes (`RF_NAME_SIZE`); older remotes keep the part in the list chunk.

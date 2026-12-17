@@ -223,7 +223,7 @@ export function sendDeviceCommand(
 
 /** How a code sent as it is goes out (docs/API.md 5.1, "Request by Raw Pronto"). */
 export interface CodePress {
-  /** The IR port mask: 1 the Hub, 2 and 4 the blasters, 7 all. */
+  /** The IR port mask: 1 the Hub, 2 and 4 the blasters, 7 all, 8 the remote's own emitter. */
   readonly port: number;
   /** N of the press; left out, the Hub sends 3. */
   readonly repeats?: number;

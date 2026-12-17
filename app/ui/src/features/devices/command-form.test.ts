@@ -36,7 +36,7 @@ describe('commandForm', () => {
   });
 
   it('gives a command without them the Hub’s defaults', () => {
-    expect(commandForm({ name: 'Home', raw: 'HID:0C:0223', port: 9 })).toMatchObject({
+    expect(commandForm({ name: 'Home', raw: 'HID:0C:0223', port: 16 })).toMatchObject({
       protocol: 'raw',
       repeats: 3,
       port: 0,

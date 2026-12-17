@@ -2467,7 +2467,9 @@
     "transition.command",
     "transition.delay",
     "transition.deferred_badge",
-    "transition.device_id"
+    "transition.device_id",
+    "device_settings.port_8",
+    "device_settings.port_9"
   ],
   "es": [
     "terms.activity",
@@ -4938,7 +4940,9 @@
     "transition.command",
     "transition.delay",
     "transition.deferred_badge",
-    "transition.device_id"
+    "transition.device_id",
+    "device_settings.port_8",
+    "device_settings.port_9"
   ],
   "fr": [
     "terms.activity",
@@ -7410,7 +7414,9 @@
     "transition.command",
     "transition.delay",
     "transition.deferred_badge",
-    "transition.device_id"
+    "transition.device_id",
+    "device_settings.port_8",
+    "device_settings.port_9"
   ],
   "it": [
     "terms.activity",
@@ -9881,7 +9887,9 @@
     "transition.command",
     "transition.delay",
     "transition.deferred_badge",
-    "transition.device_id"
+    "transition.device_id",
+    "device_settings.port_8",
+    "device_settings.port_9"
   ],
   "nl": [
     "terms.activity",
@@ -12353,7 +12361,9 @@
     "transition.command",
     "transition.delay",
     "transition.deferred_badge",
-    "transition.device_id"
+    "transition.device_id",
+    "device_settings.port_8",
+    "device_settings.port_9"
   ],
   "nb": [
     "terms.activity",
@@ -14922,7 +14932,9 @@
     "transition.command",
     "transition.delay",
     "transition.deferred_badge",
-    "transition.device_id"
+    "transition.device_id",
+    "device_settings.port_8",
+    "device_settings.port_9"
   ],
   "nn": [
     "terms.activity",
@@ -17491,6 +17503,8 @@
     "transition.command",
     "transition.delay",
     "transition.deferred_badge",
-    "transition.device_id"
+    "transition.device_id",
+    "device_settings.port_8",
+    "device_settings.port_9"
   ]
 }

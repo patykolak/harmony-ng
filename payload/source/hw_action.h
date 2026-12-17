@@ -40,6 +40,11 @@ static inline int is_debug_log_enabled(void) {
 #define IR_PORT_BLASTER1  (1 << 1) /* 2 */
 #define IR_PORT_BLASTER2  (1 << 2) /* 4 */
 #define IR_PORT_ALL       (IR_PORT_BLASTER1 | IR_PORT_BLASTER2 | IR_PORT_INTERNAL) /* 7 */
+/* The remote's own emitter (Elite, Ultimate, Touch): the code goes to the remotes over RF and they
+ * send it (rf_ir.h). The stock config's "remote only" was controlPort 0, which Harmony-NG keeps
+ * for "no blasters", so it has its own bit. */
+#define IR_PORT_REMOTE    (1 << 3) /* 8 */
+#define IR_PORT_VALID     (IR_PORT_ALL | IR_PORT_REMOTE) /* 15: the bits a controlPort or port may have */
 
 #ifdef __cplusplus
 extern "C" {

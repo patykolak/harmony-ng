@@ -476,6 +476,7 @@ export function createView() {
       h('option', { value: 1, text: t('ir_port_internal', 'Hub Internal') }),
       h('option', { value: 2, text: t('ir_port_blaster1', 'Blaster Port 1') }),
       h('option', { value: 4, text: t('ir_port_blaster2', 'Blaster Port 2') }),
+      h('option', { value: 8, text: t('ir_port_remote', "Remote's own IR (Elite)") }),
     ]);
 
     const portGroup = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } }, [

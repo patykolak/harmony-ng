@@ -702,7 +702,8 @@
     "numpad_device",
     "numpad_auto_done",
     "rkey_number_dash",
-    "rkey_number_enter"
+    "rkey_number_enter",
+    "ir_port_remote"
   ],
   "fr": [
     "map_action_help",
@@ -1402,7 +1403,8 @@
     "numpad_device",
     "numpad_auto_done",
     "rkey_number_dash",
-    "rkey_number_enter"
+    "rkey_number_enter",
+    "ir_port_remote"
   ],
   "nl": [
     "map_action_help",
@@ -2106,7 +2108,8 @@
     "numpad_device",
     "numpad_auto_done",
     "rkey_number_dash",
-    "rkey_number_enter"
+    "rkey_number_enter",
+    "ir_port_remote"
   ],
   "es": [
     "map_action_help",
@@ -2810,7 +2813,8 @@
     "numpad_device",
     "numpad_auto_done",
     "rkey_number_dash",
-    "rkey_number_enter"
+    "rkey_number_enter",
+    "ir_port_remote"
   ],
   "it": [
     "map_action_help",
@@ -3514,7 +3518,8 @@
     "numpad_device",
     "numpad_auto_done",
     "rkey_number_dash",
-    "rkey_number_enter"
+    "rkey_number_enter",
+    "ir_port_remote"
   ],
   "nb": [
     "act_editor_sub",
@@ -4933,7 +4938,8 @@
     "bt_pin_required",
     "bt_pin_wrong",
     "bt_pair_select_device",
-    "btkey_cat_ps3"
+    "btkey_cat_ps3",
+    "ir_port_remote"
   ],
   "nn": [
     "act_editor_sub",
@@ -6352,6 +6358,7 @@
     "bt_pin_required",
     "bt_pin_wrong",
     "bt_pair_select_device",
-    "btkey_cat_ps3"
+    "btkey_cat_ps3",
+    "ir_port_remote"
   ]
 }

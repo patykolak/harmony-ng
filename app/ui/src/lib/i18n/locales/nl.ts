@@ -1927,6 +1927,8 @@ const nl: Catalog = {
     port_3: 'Hub en zender 1',
     port_5: 'Hub en zender 2',
     port_6: 'Zenders 1 en 2',
+    port_8: 'Eigen IR van de afstandsbediening (Elite)',
+    port_9: 'Hub en IR van de afstandsbediening',
     bluetooth: 'Bluetooth',
     bt_host: 'Bluetooth-host',
     bt_no_host: 'Geen host gekoppeld: de toetsen gaan naar de laatst gekoppelde host.',
