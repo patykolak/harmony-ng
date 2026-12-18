@@ -154,6 +154,9 @@ int remote_ir_encode(const uint8_t *blob, size_t blob_len, int repeats, uint8_t 
 
 /* ── sending ── */
 
+/* The most one write() takes (harmony_ir.c: SZ_1M) */
+#define REMOTE_IR_MAX_BITS_BYTES (1024u * 1024u)
+
 /* The emitter, opened once; the stock hal opens it write-only */
 static int s_fd = -1;
 static pthread_mutex_t s_dev_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -184,16 +187,22 @@ static int ir_send_bits(const uint8_t *bits, size_t len, uint32_t clock) {
         printf("[!] IR: cannot set the bit clock %u: %s\n", clock, strerror(errno));
         rc = -1;
     }
-    for (size_t done = 0; rc == 0 && done < len;) {
-        size_t step = len - done > 8192 ? 8192 : len - done; /* hal writes 8 KB at a time */
-        ssize_t w = write(s_fd, bits + done, step);
+    /* One write(), one buffer: the stock hal wrote 8 KB at a time, which the 2.6.37 driver chained
+     * in linked EDMA slots; the 6.18 driver sends each buffer as its own DMA transfer, and the
+     * EDMA clears the McBSP's pending transmit event when it starts the next one, so a second
+     * buffer never starts (the emitter then repeats its last word until a restart). */
+    if (rc == 0 && len > REMOTE_IR_MAX_BITS_BYTES) {
+        printf("[!] IR: %zu bytes of bits, more than %u\n", len, (unsigned)REMOTE_IR_MAX_BITS_BYTES);
+        rc = -1;
+    }
+    while (rc == 0) {
+        ssize_t w = write(s_fd, bits, len);
         if (w < 0 && errno == EINTR) continue;
-        if (w <= 0) {
-            printf("[!] IR: write: %s\n", w < 0 ? strerror(errno) : "nothing written");
+        if (w != (ssize_t)len) {
+            printf("[!] IR: write: %s\n", w < 0 ? strerror(errno) : "short write");
             rc = -1;
-            break;
         }
-        done += (size_t)w;
+        break;
     }
     if (rc == 0 && ioctl(s_fd, IR_IOC_START, 0) < 0) {
         printf("[!] IR: cannot start: %s\n", strerror(errno));
