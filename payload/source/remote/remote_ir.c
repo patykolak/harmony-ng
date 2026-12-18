@@ -168,8 +168,10 @@ static int ir_open_locked(void) {
     return 0;
 }
 
+/* Called from the RF thread (the version report): it must never wait for a send in progress,
+ * which holds the lock for as long as the driver takes. While one is on, the emitter is open. */
 int remote_ir_available(void) {
-    pthread_mutex_lock(&s_dev_lock);
+    if (pthread_mutex_trylock(&s_dev_lock) != 0) return 1;
     int ok = ir_open_locked() == 0;
     pthread_mutex_unlock(&s_dev_lock);
     return ok;
