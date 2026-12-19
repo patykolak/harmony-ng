@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "rf_config_push.h"
+#include "rf_cmdstate.h"
 #include "rf_spi.h"
 #include "rf_keymap.h"
 #include "rf_ota.h"
@@ -341,6 +342,12 @@ static void *config_push_once(void *arg) {
     } devs[RF_MAX_DEVICES];
     cJSON *dev_cmds[RF_MAX_DEVICES] = {0}; /* each device's "commands" array, owned by dev_root */
     char dev_full_ids[RF_MAX_DEVICES][32] = {{0}};
+    /* devices whose state Home Assistant reports ("stateSource": "ha"), hidden ones too: the
+       buttons and rows that send their commands get the reported state (rf_cmdstate.h) */
+    static char ha_ids[96][32]; /* the Hub's device limit; push_lock held */
+    int n_ha = 0;
+    rf_ui_targets_t ui_targets[MAX_PAIRED_REMOTES];
+    memset(ui_targets, 0, sizeof(ui_targets));
     cJSON *dev_root = NULL;
     int dev_count = 0;
 
@@ -361,6 +368,12 @@ static void *config_push_once(void *arg) {
                     if (devs_arr && cJSON_IsArray(devs_arr)) {
                         cJSON *d_obj = NULL;
                         cJSON_ArrayForEach(d_obj, devs_arr) {
+                            const cJSON *j_ss = cJSON_GetObjectItemCaseSensitive(d_obj, "stateSource");
+                            const cJSON *j_hid = cJSON_GetObjectItemCaseSensitive(d_obj, "id");
+                            if (cJSON_IsString(j_ss) && strcmp(j_ss->valuestring, "ha") == 0 && n_ha < 96) {
+                                if (cJSON_IsString(j_hid)) snprintf(ha_ids[n_ha++], sizeof(ha_ids[0]), "%s", j_hid->valuestring);
+                                else if (cJSON_IsNumber(j_hid)) snprintf(ha_ids[n_ha++], sizeof(ha_ids[0]), "%d", j_hid->valueint);
+                            }
                             if (dev_count >= RF_MAX_DEVICES) break;
                             /* Hidden from the remote's device pages and activity cards only */
                             if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(d_obj, "hideOnRemote"))) continue;
@@ -522,6 +535,25 @@ static void *config_push_once(void *arg) {
             cJSON_ArrayForEach(cmd, cmd_list) {
                 if (c >= total) break;
                 const char *lbl = rf_device_cmd_label(cmd, from_sbtns);
+                if (lbl && lbl[0] && n_ha > 0) {
+                    /* the device and command this row sends: a screen button names them, a
+                       command of the device itself is that device's */
+                    const char *tdev = dev_full_ids[i], *tcmd = NULL;
+                    if (from_sbtns) {
+                        const cJSON *jd = cJSON_GetObjectItemCaseSensitive(cmd, "deviceId");
+                        const cJSON *jc = cJSON_GetObjectItemCaseSensitive(cmd, "command");
+                        if (cJSON_IsString(jd) && jd->valuestring[0]) tdev = jd->valuestring;
+                        if (cJSON_IsString(jc)) tcmd = jc->valuestring;
+                    } else {
+                        tcmd = lbl; /* the command's name */
+                    }
+                    for (int h = 0; tcmd && h < n_ha; h++) {
+                        if (strcmp(ha_ids[h], tdev) == 0) {
+                            rf_ui_targets_add(&ui_targets[t], RF_UI_KIND_DEV_CMD, (uint8_t)i, (uint8_t)c, tdev, tcmd);
+                            break;
+                        }
+                    }
+                }
                 if (lbl && lbl[0]) {
                     uint8_t payload[25] = {0};
                     payload[0] = (uint8_t)i;
@@ -611,6 +643,16 @@ static void *config_push_once(void *arg) {
 
                 rf_build_frame(&f, target_slot, RF_MSG_BUTTON_LIST_CHUNK, ++g_tx_seq, RF_FLAG_ACK_REQ, payload, 25);
                 push_queue_add(&queue[t], &f);
+                if ((entries[i].ctype == RF_CTYPE_SCREEN_BTN || entries[i].ctype == RF_CTYPE_FAVORITE) &&
+                    entries[i].atype == 0x01 && entries[i].dev[0]) {
+                    for (int h = 0; h < n_ha; h++) {
+                        if (strcmp(ha_ids[h], entries[i].dev) == 0) {
+                            rf_ui_targets_add(&ui_targets[t], RF_UI_KIND_BUTTON, (uint8_t)btn_count, 0,
+                                              entries[i].dev, entries[i].cmd);
+                            break;
+                        }
+                    }
+                }
                 if (entries[i].ctype == RF_CTYPE_SCREEN_BTN || entries[i].ctype == RF_CTYPE_FAVORITE) {
                     queue_button_label(&queue[t], target_slot, btn_count, entries[i].label);
                     uint8_t btn_flags = (uint8_t)((entries[i].width & RF_BTN_WIDTH_MASK) |
@@ -1214,6 +1256,10 @@ static void *config_push_once(void *arg) {
             continue;
         }
         printf("[+] Config v%d delivered to slot %d (%d device commands)\n", config_ver, target_slot, sent);
+        /* the buttons of this config that show a reported state (only to remotes that draw it) */
+        if (target_slot >= 1 && target_slot <= MAX_PAIRED_REMOTES &&
+            (g_remote_versions[target_slot - 1].caps3 & RF_CAP3_UI_STATE))
+            rf_cmdstate_set_targets(target_slot, config_ver, &ui_targets[t]);
 
         /* 8b. Wirelessly sync custom icons to the remote over RF if needed */
         uint16_t synced_ids[64];
@@ -1287,6 +1333,7 @@ static void *config_push_once(void *arg) {
         }
     }
 
+    for (int t = 0; t < MAX_PAIRED_REMOTES; t++) rf_ui_targets_free(&ui_targets[t]);
     g_config_push_running = false;
     pthread_mutex_unlock(&push_lock);
     /* A remote left out as not heard spoke while this push ran: it gets its own now */

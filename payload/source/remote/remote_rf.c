@@ -683,6 +683,7 @@ void send_version_report_rf(void) {
     /* payload[7]: the third byte of the capabilities. The emitter is checked by opening it:
      * a remote without one (or a kernel without the driver) does not claim it */
     if (remote_ir_available()) payload[7] |= RF_CAP3_IR_SEND;
+    payload[7] |= RF_CAP3_UI_STATE; /* draws the reported state of commands (RF_MSG_UI_STATE) */
     rf_build_frame(&f, g_remote_slot, RF_MSG_VERSION_REPORT, ++g_tx_seq, 0, payload, 8);
     rf_send_frame(&f);
     printf("[*] Sent 24h version report over RF: v%u.%u.%u (cfg=%u, libc %u)\n", maj, min, pat, g_config_version,

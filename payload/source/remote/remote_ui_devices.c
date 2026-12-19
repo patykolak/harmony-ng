@@ -275,6 +275,9 @@ void render_devices_screen(void) {
 
         if (g_theme.flat_rows && is_sel && (g_physical_nav_enabled || !g_touch_enabled))
             fb_draw_rect(x, y, w, h, border);
+        uint8_t ui_level = RF_UI_LEVEL_NONE;
+        uint8_t ui_state = get_active_btn_ui_state(RF_CTYPE_SCREEN_BTN, idx, &ui_level);
+        int mark_w = confirming ? 0 : ui_draw_state_mark(x, y, w, h, ui_state, ui_level, w_enum == RF_BTN_WIDTH_FULL && !is_sel);
 
         char btn_icon_path[128] = {0};
         bool has_btn_icon = resolve_button_icon_id(icon_id, btn_icon_path, sizeof(btn_icon_path)) ||
@@ -319,7 +322,7 @@ void render_devices_screen(void) {
                 icon_drawn = blit_png_file(rtl ? x+w-30 : x+8, y + (h - 22) / 2, 22, 22, btn_icon_path);
             }
             int tx = icon_drawn ? (x + 36) : (x + 10);
-            int max_tw = (x + w - 8) - tx;
+            int max_tw = (x + w - 8) - tx - mark_w;
             if (rtl) max_tw -= 2; /* match the mirrored 10px text inset */
             if (w_enum == RF_BTN_WIDTH_FULL && is_sel) max_tw -= 14;
             char fit[RF_BUTTON_LABEL_SIZE];
@@ -480,6 +483,7 @@ void render_device_browser_view(void) {
 
         if (g_theme.flat_rows && is_sel && (g_physical_nav_enabled || !g_touch_enabled))
             fb_fill_rect(0, y, 4, card_h, 0x18e3);
+        int mark_w = c ? ui_draw_state_mark(8, y, FB_WIDTH - 16, card_h, c->ui_state, c->ui_level, true) : 0;
 
         /* Device images are 45 px line art, drawn at 28 px; command glyphs stay at 22 px */
         int icon_size = g_browse_dev < 0 ? 28 : 22;
@@ -497,8 +501,8 @@ void render_device_browser_view(void) {
 
         int text_x = has_icon ? 14 + icon_size + 6 : 16;
         char fit[RF_NAME_SIZE];
-        fb_fit_text_aa(fit, sizeof(fit), label, &g_font_main, FB_WIDTH - 30 - text_x);
-        if(g_theme.flat_rows)stock_label(text_x,y,FB_WIDTH-30-text_x,card_h,label,0x18e3);
+        fb_fit_text_aa(fit, sizeof(fit), label, &g_font_main, FB_WIDTH - 30 - text_x - mark_w);
+        if(g_theme.flat_rows)stock_label(text_x,y,FB_WIDTH-30-text_x-mark_w,card_h,label,0x18e3);
         else fb_draw_text_aa(text_x, y + (card_h - g_font_main.height) / 2, fit, is_sel ? RGB_WHITE : RGB_CYAN, &g_font_main);
         if (g_browse_dev < 0) {
             fb_draw_text_aa(FB_WIDTH - 24, y + (card_h - g_font_title.height) / 2, ">", g_theme.flat_rows ? 0x18e3 : (is_sel ? RGB_CYAN : RGB_TEXT_MUTED), &g_font_title);

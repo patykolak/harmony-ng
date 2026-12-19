@@ -110,6 +110,11 @@ void render_favorites_screen(void) {
 
         fb_fill_rect(cx, y, cw, ch, bg);
         fb_draw_rect(cx, y, cw, ch, border);
+        if (!confirming) {
+            uint8_t ui_level = RF_UI_LEVEL_NONE;
+            uint8_t ui_state = get_active_btn_ui_state(RF_CTYPE_FAVORITE, i, &ui_level);
+            ui_draw_state_mark(cx, y, cw, ch, ui_state, ui_level, false);
+        }
 
         char icon_path[128] = {0};
         bool has_icon = resolve_button_icon_id(icon_id, icon_path, sizeof(icon_path)) ||
