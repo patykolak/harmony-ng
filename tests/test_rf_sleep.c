@@ -174,7 +174,9 @@ int main(void) {
     CHECK(rf_is_valid_frame(raw, 30), "RF_MSG_UI_STATE passes the frame check");
     raw[3] = RF_MSG_IR_PLAY;
     CHECK(rf_is_valid_frame(raw, 30), "RF_MSG_IR_PLAY passes the frame check");
-    raw[3] = RF_MSG_IR_PLAY + 1;
+    raw[3] = RF_MSG_NOW_PLAYING;
+    CHECK(rf_is_valid_frame(raw, 30), "RF_MSG_NOW_PLAYING passes the frame check");
+    raw[3] = RF_MSG_NOW_PLAYING + 1;
     CHECK(!rf_is_valid_frame(raw, 30), "the next message type does not");
 
     reset(200, "{\"active\":false,\"activity\":null}");

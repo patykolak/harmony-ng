@@ -7,6 +7,7 @@
 #include "remote_rf_ota.h"
 #include "remote_ui.h"
 #include "remote_ir.h"
+#include "remote_nowplaying.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -883,6 +884,19 @@ static void handle_hub_frame_body(const rf_frame_t *f) {
              * the push it waits for. */
             bool syncing = g_is_syncing_config;
             if (!syncing && apply_ui_state(f->payload, (uint8_t)sizeof(f->payload)) == 0) g_screen_dirty = true;
+            if (f->flags & RF_FLAG_ACK_REQ) {
+                rf_frame_t ack;
+                rf_build_ack(&ack, g_remote_slot, f->seq, 0x00);
+                rf_send_frame(&ack);
+            }
+            break;
+        }
+
+        case RF_MSG_NOW_PLAYING: {
+            /* What a device of the config plays (remote_nowplaying.h); never in the middle of a
+             * push (the indexes are being replaced). ACKed either way: the Hub sends again after
+             * the push. */
+            if (!g_is_syncing_config && remote_np_frame(f->payload, (uint8_t)sizeof(f->payload)) == 0) g_screen_dirty = true;
             if (f->flags & RF_FLAG_ACK_REQ) {
                 rf_frame_t ack;
                 rf_build_ack(&ack, g_remote_slot, f->seq, 0x00);

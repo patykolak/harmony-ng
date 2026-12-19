@@ -268,6 +268,7 @@ All application messages are encapsulated in the payload section of Report `0x12
 | `0x35` | `RF_MSG_ACT_FLAGS` | Hub -> Remote | An activity's screen options: number pad off, favourites on, favourites as icons (ACK'd); only to remotes that report `RF_CAP_ACT_UI_OPTS` |
 | `0x36` | `RF_MSG_CONFIRM_KEY` | Hub -> Remote | Keys that ask to be pressed again before they act (ACK'd); only to remotes that report `RF_CAP_BUTTON_LAYOUT` |
 | `0x37` | `RF_MSG_UI_STATE` | Hub -> Remote | The reported state of commands on the remote's buttons and device rows (ACK'd); only to remotes that report `RF_CAP3_UI_STATE` |
+| `0x3A` | `RF_MSG_NOW_PLAYING` | Hub -> Remote | What a device of the remote's config plays, one chunk of an entry (ACK'd); only to remotes that report `RF_CAP3_NOW_PLAYING` |
 | `0x38` | `RF_MSG_IR_CODE` | Hub -> Remote | IR from the remote's own emitter: one 18-byte chunk of an encoded IR code (ACK'd, status in the ACK); only to remotes that report `RF_CAP3_IR_SEND` |
 | `0x39` | `RF_MSG_IR_PLAY` | Hub -> Remote | IR from the remote's own emitter: send a code the remote holds (ACK'd, status in the ACK); only to remotes that report `RF_CAP3_IR_SEND` |
 
@@ -323,8 +324,11 @@ The remote sets no ACK request flag on `RF_MSG_BATTERY_STATUS`, `RF_MSG_REMOTE_C
     `RF_MSG_IR_CODE` / `RF_MSG_IR_PLAY`.
   - `0x02` (`RF_CAP3_UI_STATE`): the remote stores and acknowledges `RF_MSG_UI_STATE` and draws
     the reported state of commands on its buttons and device rows.
+  - `0x04` (`RF_CAP3_NOW_PLAYING`): the remote stores and acknowledges `RF_MSG_NOW_PLAYING` and
+    shows it on the activity screen.
 
-  The Hub keeps `caps3` in memory only, as the libc byte below.
+  The Hub keeps `caps3` in the remote's version file (`"caps3"`, left out while 0); a change of it
+  asks for a new config push, as a change of `caps` does, since the push records what these need.
 - `payload[6]`: The shared C library of the remote's root file system (`RF_LIBC_ID`), sent only
   with the Linux 6.18 kernel (with `RF_CAP_TIME64_KERNEL`): uClibc-ng `1.0.N` is `N` (1 to 254),
   read from the link `/lib/libc.so.0` -> `libuClibc-<version>.so` when `/lib` also has
@@ -403,6 +407,35 @@ The remote asks for a second press within 4 s ("Press again to confirm") before 
 key, and drops the key-up of the first press. `OK` within those 4 s confirms it too: the remote
 sends the pending key, not `OK`'s own action. Confirm Switch (`payload[8]` of
 `RF_MSG_SETTINGS_PUSH`) covers only taps on the activity list.
+
+#### `RF_MSG_NOW_PLAYING` (`0x3A`)
+Hub -> remote: what the media players of the remote's config play, as Home Assistant reports it
+(docs/API.md 13.4 `playing`, `volume`, `muted`, `title`, `artist`). `hub_daemon` writes the
+reported devices that play, are paused or idle, or name a title to `/tmp/now_playing`; `hub_rf`
+picks, for each remote, up to 3 devices of its config (playing, then paused, then the rest, each in
+the file's order) and sends each as an entry. A device of another config is never sent: the entry
+names it by its index in the config the remote holds (the push records the device ids per slot,
+kept on flash as `/data/harmony/rf_np_devices_<slot>.txt` with the config version). Only to remotes
+that report `RF_CAP3_NOW_PLAYING`; a remote that does not acknowledge gets what it missed when it
+is heard, everything after its `VERSION_REPORT`.
+
+- `payload[0]`: The config version the device index belongs to; the remote drops a frame of
+  another version, and one that comes during a config push
+- `payload[1]`: The entry, 0 to 2
+- `payload[2]`: The generation of the entry's blob: a chunk of a new generation drops the chunks
+  of the old one
+- `payload[3]`: The chunk index
+- `payload[4]`: The chunk count, 1 to 7; `0` clears the entry (nothing to show)
+- `payload[5..24]`: 20 bytes of the blob; the last chunk is padded with zeros
+
+The blob: `[0]` the device index, `[1]` playing (`0` not reported, `1` playing, `2` paused, `3`
+idle), `[2]` volume 0 to 100 or `0xFF`, `[3]` muted `0`, `1` or `0xFF`, `[4]` the title's length
+(at most 63), the title (UTF-8), the artist's length, the artist; at most 132 bytes. The remote
+shows, in a band at the bottom of the activity screen, the entry of a device the running activity
+uses (playing before paused before the rest): a play or pause mark, the title above the artist,
+and the volume or `M` when muted. The list above it ends higher; no band, no change. Letters of
+Latin Extended-A (Polish, Czech...) are drawn as their ASCII letter, as the remote's fonts have
+Latin-1 and Hebrew only.
 
 #### IR from the remote: `RF_MSG_IR_CODE` (`0x38`), `RF_MSG_IR_PLAY` (`0x39`)
 Hub -> remote, for a device or command whose IR port has bit 3 (`8`, the remote's own emitter,

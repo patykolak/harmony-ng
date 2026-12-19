@@ -1,5 +1,6 @@
 /* Sets up the firmware's state for a render and draws tool-only screens. */
 #include "render_state.h"
+#include "remote_nowplaying.h"
 #include "remote_fb.h"
 #include "remote_config.h"
 #include "remote_link.h"
@@ -147,6 +148,40 @@ static void apply_ui_state_spec(const char *spec) {
     }
 }
 
+/* --now-playing: one entry as the Hub sends it */
+static void apply_now_playing_spec(const char *spec) {
+    remote_np_clear();
+    if (!spec) return;
+    char buf[256];
+    snprintf(buf, sizeof(buf), "%s", spec);
+    char *f[5] = {0};
+    int n = 0;
+    for (char *p = buf; n < 5; n++) {
+        f[n] = p;
+        char *bar = strchr(p, '|');
+        if (!bar) {
+            n++;
+            break;
+        }
+        *bar = '\0';
+        p = bar + 1;
+    }
+    if (n < 2) return;
+    remote_np_t np = {0};
+    np.valid = true;
+    np.ver = g_config_version;
+    np.dev_idx = (uint8_t)atoi(f[0]);
+    np.playing = !strcmp(f[1], "playing") ? RF_NP_PLAYING : !strcmp(f[1], "paused") ? RF_NP_PAUSED
+               : !strcmp(f[1], "idle") ? RF_NP_IDLE : RF_NP_STOPPED;
+    np.volume = RF_NP_NONE;
+    np.muted = RF_NP_NONE;
+    if (n > 2 && !strcmp(f[2], "muted")) np.muted = 1;
+    else if (n > 2 && f[2][0] != '-') np.volume = (uint8_t)atoi(f[2]);
+    if (n > 3) snprintf(np.title, sizeof(np.title), "%s", f[3]);
+    if (n > 4) snprintf(np.artist, sizeof(np.artist), "%s", f[4]);
+    remote_np_set(0, &np);
+}
+
 void render_load(const render_options_t *o) {
     g_language = remote_lang_from_code(o->language);
     g_settings_subview = o->settings_page;
@@ -163,6 +198,7 @@ void render_load(const render_options_t *o) {
                   : o->layout && strcmp(o->layout, "carousel") == 0 ? HOME_LAYOUT_CAROUSEL : HOME_LAYOUT_THEME;
     load_rf_config();
     apply_ui_state_spec(o->ui_state);
+    apply_now_playing_spec(o->now_playing);
     load_wallpaper_asset();
     g_rf_link_connected = !o->no_hub;
     /* Samples behind the link indicator, as the remote records them over the last 30 s */

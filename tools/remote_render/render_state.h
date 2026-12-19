@@ -29,6 +29,8 @@ typedef struct {
     const char *ui_state; /* reported command states (RF_MSG_UI_STATE), comma separated: "bN=on",
                              "bN=off" for button entry N, "dD.C=on" for command C of device D;
                              "on45" is on at 45 % */
+    const char *now_playing; /* RF_MSG_NOW_PLAYING: "DEV|STATE|VOLUME|TITLE|ARTIST", DEV the device
+                                index, STATE playing|paused|idle, VOLUME 0..100, "muted" or "-" */
 } render_options_t;
 
 /* Loads config and assets from o->root and sets up the state o describes */

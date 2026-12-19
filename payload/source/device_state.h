@@ -35,6 +35,14 @@ extern "C" {
 /* Tests: another state file (NULL: the default); the next tick writes it */
 void device_state_set_cmd_file(const char *path);
 
+/* What is playing on the reported devices (13.4 playing, volume, muted, title, artist), for
+ * hub_rf's now playing (rf_nowplaying.h): one line a device, written whole by
+ * device_state_tick() after each change. RAM (tmpfs) only. */
+#define DEVICE_STATE_NP_FILE "/tmp/now_playing"
+
+/* Tests: another now playing file (NULL: the default); the next tick writes it */
+void device_state_set_np_file(const char *path);
+
 /* Builds the table from devices.json, hooks the config store (every save, import or reload
  * rebuilds it) and starts the probe thread. Once, before the main loop. */
 int device_state_init(void);

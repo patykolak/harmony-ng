@@ -120,7 +120,18 @@ size_t fb_text_visual(const char *text, uint32_t *out, size_t cap) {
 #endif
 }
 
+/* Latin Extended-A (U+0100..U+017F: Polish, Czech, Hungarian, Baltic letters...) as the ASCII letter
+ * without its mark: the remote's fonts have Latin-1 and Hebrew only, so "Świat" was drawn with a
+ * replacement box. 0: a letter the fonts have (Œ, œ). */
+static const char k_latin_ext_a[128] = "AaAaAaCcCcCcCcDdDdEeEeEeEeEeGgGgGgGgHhHhIiIiIiIiIiIiJjKkkLlLlLlLlLlNnNnNnnNnOoOoOo\0\0RrRrRrSsSsSsSsTtTtTtUuUuUuUuUuUuWwYyYZzZzZzs";
+
 static const glyph_aa_t *text_glyph(uint32_t cp, const font_aa_t **font) {
+    if (cp >= 0x100 && cp <= 0x17F && k_latin_ext_a[cp - 0x100]) cp = (uint8_t)k_latin_ext_a[cp - 0x100];
+    /* typographic punctuation of song titles, as its ASCII form */
+    else if (cp == 0x2013 || cp == 0x2014 || cp == 0x2212) cp = '-';
+    else if (cp == 0x2018 || cp == 0x2019 || cp == 0x201A) cp = '\'';
+    else if (cp == 0x201C || cp == 0x201D || cp == 0x201E) cp = '"';
+    else if (cp == 0x2022) cp = '*';
     if (cp >= 32 && cp <= 126) return &(*font)->glyphs[cp - 32];
 #ifdef HARMONY_EXTERNAL_TEXT
     return text_external_glyph(cp, font);

@@ -61,12 +61,14 @@ enum { DS_P_UNKNOWN = 0, DS_P_ON, DS_P_OFF };
 #define DS_REPORT_STALE_MS 90000       /* nothing accepted for 90 s: its devices go unknown (rule 3) */
 #define DS_INPUT_MAX 63                /* bytes of input */
 #define DS_APP_MAX 32                  /* bytes of app */
+#define DS_MEDIA_MAX 63                /* bytes of title and of artist */
 #define DS_U53_MAX 9007199254740991.0  /* 2^53 - 1: the highest session and seq */
 #define DS_CMD_PER_DEV 24              /* command states of one device (13.4 "commands") */
 #define DS_CMD_NAME 48                 /* a command name: 1 to 47 bytes */
 
 /* The fields a report sets besides available and power: each bit says the field is not null */
-enum { DS_F_INPUT = 1, DS_F_VOLUME = 2, DS_F_MUTED = 4, DS_F_PLAYING = 8, DS_F_APP = 16, DS_F_LEVEL = 32 };
+enum { DS_F_INPUT = 1, DS_F_VOLUME = 2, DS_F_MUTED = 4, DS_F_PLAYING = 8, DS_F_APP = 16, DS_F_LEVEL = 32,
+       DS_F_TITLE = 64, DS_F_ARTIST = 128 };
 enum { DS_PLAY_PLAYING = 1, DS_PLAY_PAUSED, DS_PLAY_IDLE };
 
 /* The state of one command of a device (13.4 "commands"): a device that is a group of things
@@ -82,6 +84,8 @@ typedef struct {
     unsigned set;                /* DS_F_*; a field whose bit is clear is null and its value zero */
     char input[DS_INPUT_MAX + 1];
     char app[DS_APP_MAX + 1];
+    char title[DS_MEDIA_MAX + 1];  /* what is playing (13.4 "title"), for the remotes' now playing */
+    char artist[DS_MEDIA_MAX + 1];
     double volume, level;
     int muted;
     int playing;                 /* DS_PLAY_* */
@@ -174,6 +178,10 @@ static int g_n_fallback, g_cap_fallback;
  * command states, a rebuild of the table, and once at start */
 static int g_cmd_dirty = 1;
 static const char *g_cmd_file = DEVICE_STATE_CMD_FILE;
+/* The now playing file for hub_rf (DEVICE_STATE_NP_FILE): due after a change of a reported
+ * entry's available, power or display fields, a rebuild, and once at start */
+static int g_np_dirty = 1;
+static const char *g_np_file = DEVICE_STATE_NP_FILE;
 
 static char g_logbuf[2048];
 static size_t g_loglen;
@@ -315,6 +323,7 @@ static void ds_reload_locked(const cJSON *root, long long now) {
     ds_entry_t *next = (ds_entry_t *)calloc(DS_MAX, sizeof(ds_entry_t));
     if (!next) return; /* out of memory: keep the old table, the next change tries again */
     g_cmd_dirty = 1; /* a device that left the list, or changed its source, takes its commands along */
+    g_np_dirty = 1;
     int n = 0, probes = 0, plain_sources = 0;
     int n_seen = 0;
     const cJSON *dev = NULL;
@@ -504,6 +513,8 @@ static int fields_equal(const ds_fields_t *a, const ds_fields_t *b) {
     if (a->set != b->set) return 0;
     if ((a->set & DS_F_INPUT) && strcmp(a->input, b->input) != 0) return 0;
     if ((a->set & DS_F_APP) && strcmp(a->app, b->app) != 0) return 0;
+    if ((a->set & DS_F_TITLE) && strcmp(a->title, b->title) != 0) return 0;
+    if ((a->set & DS_F_ARTIST) && strcmp(a->artist, b->artist) != 0) return 0;
     if ((a->set & DS_F_VOLUME) && a->volume != b->volume) return 0;
     if ((a->set & DS_F_LEVEL) && a->level != b->level) return 0;
     if ((a->set & DS_F_MUTED) && a->muted != b->muted) return 0;
@@ -520,13 +531,17 @@ static void ds_set_reported(ds_entry_t *e, int available, int power, const ds_fi
     if (!f) f = &none;
     int in_old = (e->rep.set & DS_F_INPUT) != 0, in_new = (f->set & DS_F_INPUT) != 0;
     int input_changed = in_old != in_new || (in_new && strcmp(e->rep.input, f->input) != 0);
+    if (e->available != available || e->power != (available ? power : DS_P_UNKNOWN)) g_np_dirty = 1;
     ds_set(e, available, power, now);
     if (input_changed) {
         e->since_ms = now;
         e->since_wall = 0;
         e->dirty = 1;
     }
-    if (!fields_equal(&e->rep, f)) e->dirty = 1;
+    if (!fields_equal(&e->rep, f)) {
+        e->dirty = 1;
+        g_np_dirty = 1;
+    }
     if (e->rep.ncmd != f->ncmd || memcmp(e->rep.cmd, f->cmd, (size_t)f->ncmd * sizeof(ds_cmd_t)) != 0) g_cmd_dirty = 1;
     e->rep = *f;
 }
@@ -705,6 +720,22 @@ static const char *parse_entry_values(const cJSON *it, ds_rep_entry_t *re) {
         if (!utf8_text_ok(j->valuestring)) return "app must be UTF-8 text without control characters";
         memcpy(f->app, j->valuestring, l + 1);
         f->set |= DS_F_APP;
+    }
+    j = cJSON_GetObjectItemCaseSensitive(it, "title");
+    if (j && !cJSON_IsNull(j)) {
+        size_t l = cJSON_IsString(j) && j->valuestring ? strlen(j->valuestring) : 0;
+        if (l == 0 || l > DS_MEDIA_MAX) return "title must be text of 1 to 63 bytes, or null";
+        if (!utf8_text_ok(j->valuestring)) return "title must be UTF-8 text without control characters";
+        memcpy(f->title, j->valuestring, l + 1);
+        f->set |= DS_F_TITLE;
+    }
+    j = cJSON_GetObjectItemCaseSensitive(it, "artist");
+    if (j && !cJSON_IsNull(j)) {
+        size_t l = cJSON_IsString(j) && j->valuestring ? strlen(j->valuestring) : 0;
+        if (l == 0 || l > DS_MEDIA_MAX) return "artist must be text of 1 to 63 bytes, or null";
+        if (!utf8_text_ok(j->valuestring)) return "artist must be UTF-8 text without control characters";
+        memcpy(f->artist, j->valuestring, l + 1);
+        f->set |= DS_F_ARTIST;
     }
     return parse_entry_commands(it, f);
 }
@@ -994,6 +1025,9 @@ static cJSON *entry_json(ds_entry_t *e, long long now, long long wall_ms) {
         else cJSON_AddNullToObject(o, "app");
         if (f->set & DS_F_LEVEL) cJSON_AddNumberToObject(o, "level", f->level);
         else cJSON_AddNullToObject(o, "level");
+        /* what is playing: only when reported, so a reader of the five fields sees no change */
+        if (f->set & DS_F_TITLE) cJSON_AddStringToObject(o, "title", f->title);
+        if (f->set & DS_F_ARTIST) cJSON_AddStringToObject(o, "artist", f->artist);
         /* the command states, only for a device that has some */
         cJSON *cmds = f->ncmd ? cJSON_AddObjectToObject(o, "commands") : NULL;
         for (int i = 0; cmds && i < f->ncmd; i++) {
@@ -1126,6 +1160,41 @@ static int ds_write_cmd_file(const char *path, const char *text) {
     return 0;
 }
 
+/* What is playing, as hub_rf reads it (DEVICE_STATE_NP_FILE): one line a device whose reporter
+ * says it is playing, paused or idle, or names a title,
+ * "<device>\t<playing>\t<volume>\t<muted>\t<title>\t<artist>\n": playing 0 none, 1 playing,
+ * 2 paused, 3 idle; volume 0..100 or -1; muted 0, 1 or -1; title and artist empty when null.
+ * Only available devices of a reported source. NULL: out of memory. g_lock held. */
+static char *ds_np_file_text_locked(void) {
+    size_t cap = 1;
+    for (int i = 0; i < g_n; i++) cap += DS_ID_LEN + 2 * (DS_MEDIA_MAX + 1) + 24;
+    char *buf = (char *)malloc(cap);
+    if (!buf) return NULL;
+    size_t len = 0;
+    buf[0] = '\0';
+    for (int i = 0; i < g_n; i++) {
+        const ds_entry_t *e = &g_ent[i];
+        const ds_fields_t *f = &e->rep;
+        if (e->source != STATE_SRC_HA && e->source != STATE_SRC_PLUGIN) continue;
+        if (!e->available || !(f->set & (DS_F_PLAYING | DS_F_TITLE))) continue;
+        int vol = (f->set & DS_F_VOLUME) ? (int)(f->volume * 100.0 + 0.5) : -1;
+        int muted = (f->set & DS_F_MUTED) ? (f->muted ? 1 : 0) : -1;
+        int w = snprintf(buf + len, cap - len, "%s\t%d\t%d\t%d\t%s\t%s\n", e->id,
+                         (f->set & DS_F_PLAYING) ? f->playing : 0, vol, muted,
+                         (f->set & DS_F_TITLE) ? f->title : "", (f->set & DS_F_ARTIST) ? f->artist : "");
+        if (w < 0 || (size_t)w >= cap - len) break;
+        len += (size_t)w;
+    }
+    return buf;
+}
+
+void device_state_set_np_file(const char *path) {
+    pthread_mutex_lock(&g_lock);
+    g_np_file = path ? path : DEVICE_STATE_NP_FILE;
+    g_np_dirty = 1;
+    pthread_mutex_unlock(&g_lock);
+}
+
 void device_state_set_cmd_file(const char *path) {
     pthread_mutex_lock(&g_lock);
     g_cmd_file = path ? path : DEVICE_STATE_CMD_FILE;
@@ -1177,6 +1246,9 @@ void device_state_tick(void) {
     char *cmd_text = g_cmd_dirty ? ds_cmd_file_text_locked() : NULL;
     const char *cmd_file = g_cmd_file;
     if (cmd_text) g_cmd_dirty = 0;
+    char *np_text = g_np_dirty ? ds_np_file_text_locked() : NULL;
+    const char *np_file = g_np_file;
+    if (np_text) g_np_dirty = 0;
     int logs = g_loglen > 0;
     pthread_mutex_unlock(&g_lock);
     if (payload) hub_events_emit(HUB_EV_DEVICE_STATE, payload);
@@ -1187,6 +1259,14 @@ void device_state_tick(void) {
             pthread_mutex_unlock(&g_lock);
         }
         free(cmd_text);
+    }
+    if (np_text) {
+        if (ds_write_cmd_file(np_file, np_text) != 0) {
+            pthread_mutex_lock(&g_lock);
+            g_np_dirty = 1;
+            pthread_mutex_unlock(&g_lock);
+        }
+        free(np_text);
     }
     if (logs) flush_logs();
 }

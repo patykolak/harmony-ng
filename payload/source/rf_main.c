@@ -10,6 +10,7 @@
 #include "rf_help.h"
 #include "rf_sleep.h"
 #include "rf_cmdstate.h"
+#include "rf_nowplaying.h"
 #include "rf_push_queue.h"
 #include "atomic_file.h"
 #include "hub_log.h"
@@ -177,6 +178,7 @@ void handle_rf_frame(const rf_frame_t *f) {
             if (!is_ota_busy()) {
                 rf_sleep_remote_heard(slot, 0);
                 rf_cmdstate_remote_heard(slot, 0);
+                rf_nowplaying_remote_heard(slot, 0);
             }
 
             static uint32_t s_last_sync_ms = 0;
@@ -317,6 +319,7 @@ void handle_rf_frame(const rf_frame_t *f) {
             rf_send_hub_activity_query_reply(f->seq, slot);
             rf_sleep_remote_heard(slot, 0);
             rf_cmdstate_remote_heard(slot, 0);
+            rf_nowplaying_remote_heard(slot, 0);
 
             if (req_type == 0x02) {
                 rf_sync_cache_invalidate();
@@ -379,12 +382,14 @@ void handle_rf_frame(const rf_frame_t *f) {
              * so rewrite it only when something in it changed */
             bool ver_changed = strcmp(g_remote_versions[idx].sw_version, new_ver) != 0 ||
                                g_remote_versions[idx].config_version != cfg_ver ||
-                               g_remote_versions[idx].caps != caps;
+                               g_remote_versions[idx].caps != caps || g_remote_versions[idx].caps3 != f->payload[7];
             /* The push depends on the caps (Warmup steps, Help keys): a remote whose caps changed
                (an update, or init.sh falling back to remote_ui.bak) keeps a list built for the old
                ones. A new config version makes it ask for the push. Not for a remote not heard
                before: its pairing pushes anyway. */
-            bool caps_changed = g_remote_versions[idx].caps != caps &&
+            /* the third byte too: the push records what a remote that shows command states or
+               now playing needs (rf_cmdstate.h, rf_nowplaying.h) */
+            bool caps_changed = (g_remote_versions[idx].caps != caps || g_remote_versions[idx].caps3 != f->payload[7]) &&
                                 strcmp(g_remote_versions[idx].sw_version, "unknown") != 0;
             snprintf(g_remote_versions[idx].sw_version, sizeof(g_remote_versions[idx].sw_version), "%s", new_ver);
             /* the version the last RF update sent counts while the report matches its first three
@@ -407,6 +412,7 @@ void handle_rf_frame(const rf_frame_t *f) {
             if (!is_ota_busy()) {
                 rf_sleep_remote_heard(slot, 1);
                 rf_cmdstate_remote_heard(slot, 1);
+                rf_nowplaying_remote_heard(slot, 1);
             }
             if (caps_changed && cfg_ver == g_config_version) {
                 printf("[*] Slot %d capabilities changed: new config version for a push\n", slot);
