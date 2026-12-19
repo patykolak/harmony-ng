@@ -1333,7 +1333,8 @@ static int sanitize_devices_json_impl(cJSON *root, int for_import) {
         if (has_ir) {
             cJSON *jcp = cJSON_GetObjectItemCaseSensitive(src_d, "controlPort");
             int cp_val = (jcp && cJSON_IsNumber(jcp)) ? jcp->valueint : 7;
-            cJSON_AddNumberToObject(cdev, "controlPort", (cp_val >= 0 && cp_val <= 7) ? cp_val : 7);
+            /* 8 (IR_PORT_REMOTE): the remote's own emitter, alone or with the Hub's */
+            cJSON_AddNumberToObject(cdev, "controlPort", (cp_val >= 0 && cp_val <= 15) ? cp_val : 7);
         }
 
         /* Timings */
@@ -1657,10 +1658,10 @@ static int sanitize_devices_json_impl(cJSON *root, int for_import) {
                 }
 
                 if (ir_alt || cmd_ir) {
-                    /* a command's own port mask 1..7 (Emitter Port); none: the device's controlPort */
+                    /* a command's own port mask 1..15 (Emitter Port); none: the device's controlPort */
                     cJSON *cp_item = cJSON_GetObjectItemCaseSensitive(c, "port");
-                    int port_val = (own_ports && cp_item && cJSON_IsNumber(cp_item)) ? json_number_int(cp_item, -1, 8, 0) : 0;
-                    if (port_val >= 1 && port_val <= 7) cJSON_AddNumberToObject(ccmd, "port", port_val);
+                    int port_val = (own_ports && cp_item && cJSON_IsNumber(cp_item)) ? json_number_int(cp_item, -1, 16, 0) : 0;
+                    if (port_val >= 1 && port_val <= 15) cJSON_AddNumberToObject(ccmd, "port", port_val);
 
                     cJSON *crep = cJSON_GetObjectItemCaseSensitive(c, "repeats");
                     int rep_val = (crep && cJSON_IsNumber(crep)) ? json_number_int(crep, -1, 256, 3) : 3;

@@ -6,6 +6,7 @@
 #include "remote_rf.h"
 #include "remote_rf_ota.h"
 #include "remote_ui.h"
+#include "remote_ir.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -841,6 +842,34 @@ static void handle_hub_frame_body(const rf_frame_t *f) {
             read_remote_battery();
             if (strcmp(g_battery_info.powersource, "battery") == 0) {
                 enter_kernel_suspend();
+            }
+            break;
+        }
+
+        case RF_MSG_IR_CODE: {
+            /* a chunk of an IR code the remote sends from its own emitter (remote_ir.h) */
+            uint8_t st = (uint8_t)remote_ir_code_chunk(f->payload, sizeof(f->payload));
+            if (f->flags & RF_FLAG_ACK_REQ) {
+                rf_frame_t ack;
+                rf_build_ack(&ack, g_remote_slot, f->seq, st);
+                rf_send_frame(&ack);
+            }
+            break;
+        }
+
+        case RF_MSG_IR_PLAY: {
+            /* A frame sent again because the Hub missed the ACK plays nothing a second time:
+             * the same sequence number as the play before is that frame */
+            static int s_ir_last_seq = -1;
+            uint8_t st = RF_IR_ACK_OK;
+            if (s_ir_last_seq != f->seq) {
+                st = (uint8_t)remote_ir_play(f->payload, sizeof(f->payload));
+                if (st == RF_IR_ACK_OK) s_ir_last_seq = f->seq;
+            }
+            if (f->flags & RF_FLAG_ACK_REQ) {
+                rf_frame_t ack;
+                rf_build_ack(&ack, g_remote_slot, f->seq, st);
+                rf_send_frame(&ack);
             }
             break;
         }

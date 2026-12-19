@@ -2487,7 +2487,9 @@
     "remote_edit.key_reset",
     "remote_edit.key_title",
     "remote_edit.key_shows",
-    "remote_edit.key_label_hint"
+    "remote_edit.key_label_hint",
+    "device_settings.port_8",
+    "device_settings.port_9"
   ],
   "es": [
     "terms.activity",
@@ -4978,7 +4980,9 @@
     "remote_edit.key_reset",
     "remote_edit.key_title",
     "remote_edit.key_shows",
-    "remote_edit.key_label_hint"
+    "remote_edit.key_label_hint",
+    "device_settings.port_8",
+    "device_settings.port_9"
   ],
   "fr": [
     "terms.activity",
@@ -7470,7 +7474,9 @@
     "remote_edit.key_reset",
     "remote_edit.key_title",
     "remote_edit.key_shows",
-    "remote_edit.key_label_hint"
+    "remote_edit.key_label_hint",
+    "device_settings.port_8",
+    "device_settings.port_9"
   ],
   "it": [
     "terms.activity",
@@ -9961,7 +9967,9 @@
     "remote_edit.key_reset",
     "remote_edit.key_title",
     "remote_edit.key_shows",
-    "remote_edit.key_label_hint"
+    "remote_edit.key_label_hint",
+    "device_settings.port_8",
+    "device_settings.port_9"
   ],
   "nl": [
     "terms.activity",
@@ -12453,7 +12461,9 @@
     "remote_edit.key_reset",
     "remote_edit.key_title",
     "remote_edit.key_shows",
-    "remote_edit.key_label_hint"
+    "remote_edit.key_label_hint",
+    "device_settings.port_8",
+    "device_settings.port_9"
   ],
   "nb": [
     "terms.activity",
@@ -15042,7 +15052,9 @@
     "remote_edit.key_reset",
     "remote_edit.key_title",
     "remote_edit.key_shows",
-    "remote_edit.key_label_hint"
+    "remote_edit.key_label_hint",
+    "device_settings.port_8",
+    "device_settings.port_9"
   ],
   "nn": [
     "terms.activity",
@@ -17631,6 +17643,8 @@
     "remote_edit.key_reset",
     "remote_edit.key_title",
     "remote_edit.key_shows",
-    "remote_edit.key_label_hint"
+    "remote_edit.key_label_hint",
+    "device_settings.port_8",
+    "device_settings.port_9"
   ]
 }

@@ -1902,6 +1902,8 @@ const en = {
     port_3: 'Hub and blaster 1',
     port_5: 'Hub and blaster 2',
     port_6: 'Blasters 1 and 2',
+    port_8: "The remote's own IR (Elite)",
+    port_9: "Hub and the remote's IR",
     bluetooth: 'Bluetooth',
     bt_host: 'Bluetooth host',
     bt_no_host: 'No host linked: its keys go to the last host paired.',

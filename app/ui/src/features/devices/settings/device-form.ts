@@ -47,7 +47,8 @@ export const BT_DURATION_S = { min: 1, max: 120, hubDefault: 60 } as const;
 export const BT_DELAY_S = { min: 0, max: 60, hubDefault: 2 } as const;
 
 /** The blasters a port mask drives (docs/API.md 3.1), in the legacy list's order. */
-export const CONTROL_PORTS = [0, 7, 1, 2, 4, 3, 5, 6] as const;
+/** 8: the remote's own IR emitter (Elite), sent over RF; 9: it and the Hub's own. */
+export const CONTROL_PORTS = [0, 7, 1, 2, 4, 3, 5, 6, 8, 9] as const;
 
 /**
  * How the Hub turns the device on and off when an activity needs it (orchestrator_queue.c):

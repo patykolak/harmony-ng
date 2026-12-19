@@ -391,6 +391,7 @@ void handle_rf_frame(const rf_frame_t *f) {
             g_remote_versions[idx].config_version = cfg_ver;
             g_remote_versions[idx].caps = caps;
             g_remote_versions[idx].libc = f->payload[6]; /* RF_LIBC_ID; 0 from older remotes */
+            g_remote_versions[idx].caps3 = f->payload[7]; /* RF_CAP3_*; 0 from older remotes */
             g_remote_versions[idx].last_report_ms = get_monotonic_ms();
 
             char vpath[64];

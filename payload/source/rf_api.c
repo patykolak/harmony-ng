@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "rf_ir.h"
 #include "rf_api.h"
 #include "rf_spi.h"
 #include "rf_keymap.h"
@@ -253,7 +254,8 @@ static bool route_takes_all_slots(const char *buf) {
     return route_is(buf, "GET /api/rf/pair") || route_is(buf, "POST /api/rf/pair") ||
            route_is(buf, "GET /api/rf/unpair") || route_is(buf, "POST /api/rf/unpair") ||
            route_is(buf, "GET /api/rf/sleep") || route_is(buf, "POST /api/rf/sleep") ||
-           route_is(buf, "GET /api/rf/push-icon") || route_is(buf, "POST /api/rf/push-icon");
+           route_is(buf, "GET /api/rf/push-icon") || route_is(buf, "POST /api/rf/push-icon") ||
+           route_is(buf, "POST /api/rf/ir-send");
 }
 
 /* An icon transfer takes from a second (a remote asleep) to half a minute (a 16 KB icon): it runs
@@ -656,6 +658,15 @@ void *api_server_worker(void *arg) {
                     bad ? "400 Bad Request" : "200 OK", body ? body : "{\"ok\":false,\"slots\":[]}");
                 free(body);
                 if (rlen >= (int)sizeof(res)) rlen = (int)sizeof(res) - 1;
+                write(cli, res, rlen);
+            } else if (route_is(buf, "POST /api/rf/ir-send")) {
+                /* IR from a remote's own emitter (rf_ir.h); hub_daemon sends it */
+                int st = is_ota_busy() ? 409 : rf_ir_api(buf);
+                char res[192];
+                int rlen = snprintf(res, sizeof(res),
+                    "HTTP/1.1 %d %s\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"ok\":%s}",
+                    st, st == 202 ? "Accepted" : st == 404 ? "Not Found" : st == 409 ? "Conflict" : "Bad Request",
+                    st == 202 ? "true" : "false");
                 write(cli, res, rlen);
             } else if (strstr(buf, "GET /api/rf/send?hex=") == buf) {
                 if (is_ota_busy()) {

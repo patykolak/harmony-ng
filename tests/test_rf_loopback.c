@@ -57,6 +57,8 @@ void rf_push_custom_icon(const char *id, const char *type) { (void)id; (void)typ
 void record_config_diff(void) {}
 void rf_sync_cache_invalidate(void) {}
 int rf_wake_remote(uint8_t slot, int attempts) { (void)slot; (void)attempts; return 0; }
+/* IR from the remote's own emitter (rf_ir.c): no remote can send it here */
+int rf_ir_api(const char *req) { (void)req; return 404; }
 void *config_push_worker(void *arg) { (void)arg; return NULL; }
 void *rf_ota_sender_worker(void *arg) { (void)arg; return NULL; }
 void rf_keymap_invalidate_devices_cache(void) {}

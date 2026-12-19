@@ -1031,6 +1031,7 @@ export default {
     "ir_port_internal": "Hub Intern",
     "ir_port_blaster1": "Blaster Port 1",
     "ir_port_blaster2": "Blaster Port 2",
+    "ir_port_remote": "IR der Fernbedienung (Elite)",
     "ir_control_port": "IR-Steuerport",
     "device_name_required": "Gerätename ist erforderlich",
     "device_added_excl": "Gerät {name} hinzugefügt!",

@@ -1031,6 +1031,7 @@ export default {
     "ir_port_internal": "Interno del Hub",
     "ir_port_blaster1": "Blaster Puerto 1",
     "ir_port_blaster2": "Blaster Puerto 2",
+    "ir_port_remote": "IR del mando (Elite)",
     "ir_control_port": "Puerto de control IR",
     "device_name_required": "El nombre del dispositivo es obligatorio",
     "device_added_excl": "¡Dispositivo {name} añadido!",

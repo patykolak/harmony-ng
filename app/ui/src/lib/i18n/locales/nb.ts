@@ -1923,6 +1923,8 @@ const nb: Catalog = {
     port_3: 'Huben og sender 1',
     port_5: 'Huben og sender 2',
     port_6: 'Sender 1 og 2',
+    port_8: 'Fjernkontrollens egen IR (Elite)',
+    port_9: 'Hub og fjernkontrollens IR',
     bluetooth: 'Bluetooth',
     bt_host: 'Bluetooth-vert',
     bt_no_host: 'Ingen vert koblet til: tastene går til den sist parede verten.',

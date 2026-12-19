@@ -1100,7 +1100,10 @@
     "wifi_country_saving",
     "wifi_country_saved",
     "new_app",
-    "new_app_title"
+    "new_app_title",
+    "remote_ir_elite",
+    "hub_plus_remote_ir",
+    "opt_remote_ir_elite"
   ],
   "fr": [
     "setup_empty_map",
@@ -2199,7 +2202,10 @@
     "wifi_country_saving",
     "wifi_country_saved",
     "new_app",
-    "new_app_title"
+    "new_app_title",
+    "remote_ir_elite",
+    "hub_plus_remote_ir",
+    "opt_remote_ir_elite"
   ],
   "nl": [
     "setup_empty_map",
@@ -3301,7 +3307,10 @@
     "wifi_country_saving",
     "wifi_country_saved",
     "new_app",
-    "new_app_title"
+    "new_app_title",
+    "remote_ir_elite",
+    "hub_plus_remote_ir",
+    "opt_remote_ir_elite"
   ],
   "es": [
     "setup_empty_map",
@@ -4403,7 +4412,10 @@
     "wifi_country_saving",
     "wifi_country_saved",
     "new_app",
-    "new_app_title"
+    "new_app_title",
+    "remote_ir_elite",
+    "hub_plus_remote_ir",
+    "opt_remote_ir_elite"
   ],
   "it": [
     "setup_empty_map",
@@ -5505,7 +5517,10 @@
     "wifi_country_saving",
     "wifi_country_saved",
     "new_app",
-    "new_app_title"
+    "new_app_title",
+    "remote_ir_elite",
+    "hub_plus_remote_ir",
+    "opt_remote_ir_elite"
   ],
   "nb": [
     "setup_empty_map",
@@ -7850,7 +7865,10 @@
     "wifi_country_apply",
     "wifi_country_desc",
     "wifi_country_saving",
-    "wifi_country_saved"
+    "wifi_country_saved",
+    "remote_ir_elite",
+    "hub_plus_remote_ir",
+    "opt_remote_ir_elite"
   ],
   "nn": [
     "setup_empty_map",
@@ -10195,6 +10213,9 @@
     "wifi_country_apply",
     "wifi_country_desc",
     "wifi_country_saving",
-    "wifi_country_saved"
+    "wifi_country_saved",
+    "remote_ir_elite",
+    "hub_plus_remote_ir",
+    "opt_remote_ir_elite"
   ]
 }

@@ -142,6 +142,24 @@
 #define RF_MSG_CONFIRM_KEY         0x36  /* Hub -> Remote: hard/numpad/gesture key confirm rule (ACK'd) */
 #define RF_CONFIRM_KEY_OFF         0x01  /* RF_MSG_CONFIRM_KEY entry flag: the activity asks no confirm for
                                             the code, though the fallback ("-1") does */
+/* Infrared sent by the remote's own emitter (the Elite's, /dev/ir; a device whose controlPort
+ * has IR_PORT_REMOTE), only to remotes that report RF_CAP3_IR_SEND. The code is the Hub's
+ * encoded IR blob (ir_encoder.h: the 16-byte header, then the start, repeat and finish
+ * sequences), cached on the remote by its CRC-32, so a key pressed again costs one frame.
+ * RF_MSG_IR_PLAY payload: [0..3] the blob's CRC-32 (big endian), [4] repeat parts after the
+ * start part (0..RF_IR_REPEATS_MAX), [5] flags (none yet). ACK status RF_IR_ACK_*: a remote that
+ * does not hold the code answers RF_IR_ACK_UNKNOWN and the Hub sends it as RF_MSG_IR_CODE
+ * chunks, then the RF_MSG_IR_PLAY again.
+ * RF_MSG_IR_CODE payload: [0..3] the CRC-32, [4..5] the blob's length (big endian, at most
+ * RF_IR_BLOB_MAX), [6] the chunk index, [7..24] up to RF_IR_CHUNK_DATA bytes of the blob. */
+#define RF_MSG_IR_CODE             0x38  /* Hub -> Remote: a chunk of an IR code for the cache (ACK'd) */
+#define RF_MSG_IR_PLAY             0x39  /* Hub -> Remote: send a cached IR code from the remote (ACK'd) */
+#define RF_IR_CHUNK_DATA           18
+#define RF_IR_BLOB_MAX             2048  /* the longest blob the remote takes (114 chunks) */
+#define RF_IR_REPEATS_MAX          20
+#define RF_IR_ACK_OK               0x00  /* played (RF_MSG_IR_PLAY), or stored (RF_MSG_IR_CODE) */
+#define RF_IR_ACK_UNKNOWN          0x01  /* RF_MSG_IR_PLAY: the code is not in the remote's cache */
+#define RF_IR_ACK_FAILED           0x02  /* the emitter could not be used, or the code is not valid */
 
 /* On-screen / button entry context types and layout/behavior flags */
 #define RF_CTYPE_HARD_KEY          0x00
@@ -224,6 +242,9 @@
 #define RF_CAP_LONG_PRESS          0x2000  /* remote sends press/hold/release on screen buttons and supports long/double flags */
 #define RF_CAP_KEY_ACK             0x4000  /* remote supports RF_FLAG_ACK_REQ + retry on RF_MSG_BUTTON_PRESS */
 #define RF_CAP_BUTTON_LABELS       0x8000  /* NAME_TAIL_CHUNK kind 2: complete UTF-8 button label, offsets from zero */
+/* VERSION_REPORT payload[7]: the third byte of the capabilities (older remotes send 0, and a
+ * shorter report) */
+#define RF_CAP3_IR_SEND            0x01  /* sends RF_MSG_IR_PLAY codes from its own IR emitter (/dev/ir) */
 /* VERSION_REPORT payload[6]: the shared C library in the remote's root file system (/lib,
  * build/build_rootfs6_remote.sh), as RF_LIBC_ID: uClibc-ng 1.0.N is N (1..254); 0 (RF_LIBC_NONE)
  * when there is none, the kernel is not the Linux 6.18 one, or the library is another one. A Hub
@@ -303,6 +324,7 @@ static inline int rf_is_valid_frame(const uint8_t *raw, size_t len) {
             return (t >= RF_MSG_ACTIVITY_SYNC && t <= RF_MSG_DEVICE_CMD_INDEX) ||
                    (t >= RF_MSG_BUTTON_PRESS && t <= RF_MSG_SLEEP_REQ) ||
                    (t >= RF_MSG_OTA_START && t <= RF_MSG_CONFIRM_KEY) ||
+                   (t >= RF_MSG_IR_CODE && t <= RF_MSG_IR_PLAY) ||
                    (t == RF_MSG_ACK || t == RF_MSG_PING);
         }
         return 0;
@@ -313,6 +335,7 @@ static inline int rf_is_valid_frame(const uint8_t *raw, size_t len) {
             return (t >= RF_MSG_ACTIVITY_SYNC && t <= RF_MSG_DEVICE_CMD_INDEX) ||
                    (t >= RF_MSG_BUTTON_PRESS && t <= RF_MSG_SLEEP_REQ) ||
                    (t >= RF_MSG_OTA_START && t <= RF_MSG_CONFIRM_KEY) ||
+                   (t >= RF_MSG_IR_CODE && t <= RF_MSG_IR_PLAY) ||
                    (t == RF_MSG_ACK || t == RF_MSG_PING);
         }
         return 0;
